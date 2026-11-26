@@ -47,6 +47,9 @@ Root DOX.md and the parent chain remain binding.
 
 - The SQL classifier walks the pinned parser AST and admits only known read-only Dolt functions. Native transfer procedures drain every result set used only for status, preserving explicit merge reports.
 
+- Native commit logs preserve their date presentation and expose ancestry-derived CommitOrder separately; destructive planners must not infer parent order from timestamps.
+- Managed proxy backend readiness at info/debug/trace requires the launched child's ready output and a dial while that child remains running. Confirmed listener collisions permit at most five launches under the managed-port policy; runtime config copies preserve raw placeholders and are removed on stop/failure. Existing quieter operator configurations retain their dial-only policy. Preserve birth identity, owned-child reaping, bounded/default and append/custom log behavior.
+
 ## Work Guidance
 
 Federation Sync rejects nonempty requested exclusions before committing or transferring on both adapters. Historical staging deletions can merge back and do not remove ancestor data; never present them as a privacy boundary. Empty exclusions explicitly request unfiltered sync. Existing exported history requires separate operator review and is never rewritten by this guard.

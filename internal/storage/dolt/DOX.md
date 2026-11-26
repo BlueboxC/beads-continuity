@@ -48,6 +48,9 @@ Root DOX.md and the parent chain remain binding.
 - Project identity uses the resolved .beads path on server-mode opens. An explicitly selected socket wins over metadata, which fills an unset socket.
 - Pool gauges count open stores only. Transfer diagnostics mask URL user information while retaining typed errors for retry and reporting.
 
+- Blocked-state recheck commits SQL recomputation before post-transaction history publication; retries reset the rows-changed verdict. A trailing history failure stays advisory and never replays the durable mutation.
+- Fresh pinned connections read their own active_branch before checkout; an already-correct branch performs no DOLT_CHECKOUT. Branch-read errors propagate, and different-branch sessions still checkout.
+
 ## Work Guidance
 
 Public Sync with requested exclusions refuses before commit/fetch/merge/push. Retained staging helpers and their historical regression tests do not qualify safe filtered replication. Do not silently bypass the refusal or reset existing peer history.

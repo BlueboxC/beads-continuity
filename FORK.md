@@ -1,6 +1,18 @@
 # Beads Continuity
 
-## Compatible upstream maintenance
+## Compatible stable maintenance and embedded engine
+
+Selected [upstream v1.3.4](https://github.com/gastownhall/beads/releases/tag/v1.3.4) corrections preserve the ordinary v1.3.1 API and Preview3 schema11/generation13. Existing graph admission, continuity and deletion rules remain binding.
+
+- Publish blocked-state recomputation after its transaction commits and skip no-op checkouts. Preserve managed listener readiness and bound allocator recovery. File remote reset refuses Git checkouts and bare Git directories. Credit Julian Knutsen. [d1840c04](https://github.com/gastownhall/beads/commit/d1840c043f82620f998df0ec658d768e85e2dcbd), [ddec5cc6](https://github.com/gastownhall/beads/commit/ddec5cc6cbdca2bc3a17238a146dc1be93680f41), [181bf122](https://github.com/gastownhall/beads/commit/181bf122bfe1a642b32463fc2934e1c7a0690890), [4cedba1d](https://github.com/gastownhall/beads/commit/4cedba1de14f6dfb79b9f6d36126916a34dc31b1).
+- Protect transitive live dependents and retain the pre-snapshot backup watermark. Credit Rongjun GENG. [d9a09105](https://github.com/gastownhall/beads/commit/d9a09105bc4d4fca683e78f22d1172cca7b896c9), [711d238b](https://github.com/gastownhall/beads/commit/711d238b96621120a79f7de590b4b5c475cebbc9).
+- Use native ancestry order to plan and replay history compaction. Preserve exclusive-writer admission, invalid-partition refusal and replay verification. Credit vishnujayvel, Julian Knutsen and the contributors credited in the upstream commits. [35bed4a7](https://github.com/gastownhall/beads/commit/35bed4a778b47b6a693ae1d4644f79d14a424960), [f4cefa7d](https://github.com/gastownhall/beads/commit/f4cefa7db127602e49ff9fc33106cf4b019ab8b1).
+
+The embedded stack follows Dolt v2.7.6 `1dc4f710c87b75f8560d168e8df4fd2bd391834f`, GMS `a5728034101f276c024d3478e9f08b4c5f4bd786` and Vitess `v0.0.0-20261120232051-da8944cd9673` with the maintained fork corrections. The embedded driver pins `github.com/dolthub/driver/v2 v2.4.2-0.20261021100426-8871684ed91e`. Aaron Son’s (`reltuk`) correction gives each open attempt fresh system and status registries and binds its sessions to that bundle. Embedded `SET PERSIST` uses the connector’s in-memory configuration for the life of that connector. The separate MySQL network path retains the v1.10.0 source in `third_party/mysql`. The root and independent example modules record the exact published fork versions and sums. Builds select Go 1.27.4. Keep the separate external CLI/server policy and require fresh matched data, runtime and source recovery before installation. [Dolt driver fix `8871684e`](https://github.com/dolthub/driver/commit/8871684ed91ef55f6b95ff2db8737b78880b24cb).
+
+The following entries record earlier adaptations and the scope of their original verification.
+
+## Earlier compatible upstream maintenance
 
 The selected maintenance baseline is original `main` at
 `126b30aad7f52ae3f699d50cdf5544ebb41cc8f5`. The 71 selected upstream units
@@ -48,7 +60,7 @@ The fork retains local-only diagnostics and its original pre-0.56 destructive-re
 
 ## October 27–28 report corrections
 
-The selected dependency tuple includes Dolt `1755bb696745` and analyzer `a381cc1d8b6a`. It adapts fulghum's Dolt #12225 and preserves the complete GMS #4078 regressions for keyless unique writes, including REPLACE retries and rejected-insert index integrity. Scoped fixes address skysoul1024's #12218 and #12220–12223: IGNORE text/binary conversion and generated defaults, NULL UNION typing, zero-date numeric zero and YEAR/ENUM/SET booleans. Normal/prepared consumer regressions include valid controls, functional indexes and index reads. The existing fsync, privilege, handshake and continuity corrections remain.
+That dependency tuple included Dolt `1755bb696745` and analyzer `a381cc1d8b6a`. It adapts fulghum's Dolt #12225 and preserves the complete GMS #4078 regressions for keyless unique writes, including REPLACE retries and rejected-insert index integrity. Scoped fixes address skysoul1024's #12218 and #12220–12223: IGNORE text/binary conversion and generated defaults, NULL UNION typing, zero-date numeric zero and YEAR/ENUM/SET booleans. Normal/prepared consumer regressions include valid controls, functional indexes and index reads. The existing fsync, privilege, handshake and continuity corrections remain.
 
 Root and independent examples select go-jose/v4 4.1.7. Preserve the default 4096-bit RSA limit, 32 parsed signatures/recipients and protected-header presence. Differential malformed-input checks and valid RSA2048/4096, JWT/JWK/x5c and SPIFFE controls qualify this dependency boundary. This pin does not establish a reachable network vulnerability or change Dolt's separate v2 JWT implementation. Engine installation still requires native-backup round trips and retained matched recovery.
 
@@ -212,7 +224,7 @@ are introduced. Graph Preview, proxy routing and prior engine protections remain
 ## Build toolchain
 
 The root and both independent Go examples retain the Go 1.27.3 minimum and
-select Go 1.27.4 for Dolt 2.6.0 and its analyzer. The Nix overlay pins the official 1.27.4 source
+select Go 1.27.4 for the embedded engine and its analyzer. The Nix overlay pins the official 1.27.4 source
 archive and SHA-256; MCP CI jobs pin uv 0.13.5. All lint lanes and the optional pre-commit hook pin golangci-lint v2.15.0, because v2.10.1 cannot read Go 1.27 export data. The earlier toolchain hardening adapted Julian Knutsen's
 [PR #7732](https://github.com/gastownhall/beads/pull/7732), including its
 updated Go 1.26 devcontainer. The fork has no Bazel setup to transplant.
@@ -221,7 +233,7 @@ updated Go 1.26 devcontainer. The fork has no Bazel setup to transplant.
 
 The embedded engine keeps `driver/v2 v2.4.1`, starting from coffeegoddd's
 [upstream proposal #7254](https://github.com/gastownhall/beads/pull/7254).
-It pins Dolt v2.6.0 plus the retained storage corrections, catalog and SQL fixes at
+The preceding tuple pinned Dolt v2.6.0 plus the retained storage corrections, catalog and SQL fixes at
 [BlueboxC/dolt `1755bb696745`](https://github.com/BlueboxC/dolt/commit/1755bb6967451632f05a45084f59c6556d4b68b5),
 with the [SQL analyzer correction](https://github.com/BlueboxC/go-mysql-server/commit/a381cc1d8b6ab12ddcf1e4a7bfbbce8be1927da3) on base `38a1fb50b434`. The engine remains a Go dependency;
 Beads does not implement engine-specific SQL workarounds.
@@ -230,7 +242,7 @@ For [Dolt #12207](https://github.com/dolthub/dolt/issues/12207), global and pers
 
 The 2.6.0 merge reuses upstream corrections already present in the carried patch set. Its ORT merge-base resolver retains this fork's explicit refusal of conflicting virtual bases at merge and three-dot diff entry points. Earlier qualification covered native backups from Dolt 2.4.2. Each new tuple requires isolated backup/restore against its predecessor, logical roots/ref/history comparison, subsequent writes/reopen and a second backup readable by both engines. Installation also requires matched data/binary recovery and guarded readback; the driver, project schema and external CLI/server policy do not change.
 
-This tuple adds the bounded catalog fix for Dolt #12122, mixed-case CHECK merge
+That tuple added the bounded catalog fix for Dolt #12122, mixed-case CHECK merge
 references (PR #12152), matching remote-upstream cleanup (PR #12153/#11529),
 and the remaining supplied #12100 SQL repro corrections with operand-appropriate
 MOD metadata (#12126). Contributor tests and attribution live in the engine and
@@ -605,7 +617,7 @@ The tuple incorporates GMS PRs #4062, #4058 and #4059 for Dolt #12205: LATERAL s
 
 ## Preview3 integration and explicit activation
 
-The isolated `codex/preview3-integration-20261024` branch adapts the provider and typed Memory catalog from [donnabox/beads PR291](https://github.com/donnabox/beads/pull/291), production source `0c4dc1f0d68a371e56b3e461b968e828e4ea254c`, with compatible native seams checked against `79450c2d67ccab326b20b07cc3d66179fa148ec0`. The fork keeps the v1.3.1 native API, qualified Dolt tuple, telemetry removal, supervised learning, indexing, activity, current-context recovery and viewer.
+The isolated `codex/preview3-integration-20261024` branch adapts the provider and typed Memory catalog from [donnabox/beads PR291](https://github.com/donnabox/beads/pull/291), production source `0c4dc1f0d68a371e56b3e461b968e828e4ea254c`, with compatible native seams checked against `79450c2d67ccab326b20b07cc3d66179fa148ec0`. The fork keeps the v1.3.1 native API, embedded engine recovery requirements, telemetry removal, supervised learning, indexing, activity, current-context recovery and viewer.
 
 Schema11/generation13 adds the three frozen schema8 informational Types and protected native dependency ID/thread facts to the Preview3 catalog. This is a distinct fork generation from upstream generation12. Pins, re-pin, retyping and historical composition use the selected catalog and retain current protected membership and mutation guards.
 
@@ -633,7 +645,7 @@ Adapted Rongjun GENG (rjgeng)’s PR [#7653](https://github.com/gastownhall/bead
 
 ### External Dolt version admission
 
-Adapted Julian Knutsen’s PR [#7836](https://github.com/gastownhall/beads/pull/7836): recognized external CLI/server versions below 2.6.0 refuse, cached versions are rechecked, doctor explains the same floor, and paired CI pins use 2.6.0. Preserve this fork’s hardened private version probe, gateway binding, authenticated per-connection proxy resolution and strict existing-only reads. The embedded engine/driver tuple and restored-backup compatibility remain unchanged.
+Adapted Julian Knutsen’s PR [#7836](https://github.com/gastownhall/beads/pull/7836): recognized external CLI/server versions below 2.6.0 refuse, cached versions are rechecked, doctor explains the same floor, and paired CI pins use 2.6.0. Preserve this fork’s hardened private version probe, gateway binding, authenticated per-connection proxy resolution and strict existing-only reads. That change retained its embedded engine/driver tuple and its restored-backup compatibility boundary.
 
 The inherited macOS managed-listener fixture advertises admitted Dolt 2.6.0 and reads its generated listener port from YAML as well as CLI flags, so its ownership/readiness/cleanup checks still execute. Dedicated CLI/server floor tests continue rejecting older identified versions. Installer retry fixtures and the documentation pin guard follow the paired 2.6.0 pin while retaining exact-version, retry-exhaustion and substring-drift assertions.
 
@@ -647,4 +659,4 @@ The pinned engine includes local/remote branch heads, deduplicated starting comm
 
 ### Bounded MySQL handshake parsing
 
-The network driver retains official go-sql-driver/mysql v1.10.0 under third_party/mysql with the original MPL-2.0 license and attribution. A minimal correction checks the version terminator and mandatory greeting lengths before slicing, returning ErrMalformPkt instead of panicking. The same correction was reproduced and tested against official v1.10.0 and v1.10.1, including database/sql PingContext, truncated prefixes, short/full packets and MariaDB flags. The root and both standalone example modules explicitly select the local source because Go replacements are not transitive. Dolt, analyzer, schema and graph-generation pins are unchanged. Server-dependent skips and the excluded outbound timeout test are not real-server qualification.
+The network driver retains official go-sql-driver/mysql v1.10.0 under third_party/mysql with the original MPL-2.0 license and attribution. A minimal correction checks the version terminator and mandatory greeting lengths before slicing, returning ErrMalformPkt instead of panicking. The same correction was reproduced and tested against official v1.10.0 and v1.10.1, including database/sql PingContext, truncated prefixes, short/full packets and MariaDB flags. The root and both standalone example modules explicitly select the local source because Go replacements are not transitive. The driver correction left its Dolt, analyzer, schema and graph-generation pins in place. Server-dependent skips and the excluded outbound timeout test are not real-server qualification.

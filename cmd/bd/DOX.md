@@ -171,6 +171,11 @@ Root DOX.md and the parent chain remain binding.
 
 - Upgrade detection uses diagnostic SemVer ordering, including rc-to-release. Legacy pre-0.56 destructive recovery retains its original numeric major/minor eligibility after the existing validation; candidate, build and tolerant-marker spellings must not broaden it. Preview/readonly local markers retain their no-write behavior.
 
+- Backup export records the pre-snapshot commit watermark, including forced backups; commits arriving during the snapshot remain pending. Existing failure throttling preserves the previous success watermark.
+- History compact selects its root/boundary and replay sequence by native commit_order; an out-of-order old/recent date partition refuses before rewrite, including forced runs, and dry-run reports that refusal. Keep actual count readback, exclusive embedded access and server/Graph refusals.
+- File remote reset-data refuses bare Git layouts and any .git entry before native-store classification, including mixed manifest directories. Explicit Git protocol remotes retain their existing path; diagnostics retain credential redaction.
+- Managed generated SQL-server configs record the chosen listener port. On a confirmed collision, only that recorded unchanged port or a byte-identical legacy generated config may relocate through a runtime-only copy; operator config bytes remain unchanged.
+
 ## Work Guidance
 - Routed create adopts a sole metadata-less native database, retaining its prefix and project identity. Refuse ambiguous databases, dirty working sets under committing policy, non-embedded target settings and graph formats before writing selectors. Personal migration shares the guarded adoption; dry-run checks target admission without initialization.
 - A routed/planning target holding only a nonempty regular `issues.jsonl` refuses before initialization and names explicit `bd init --from-jsonl` recovery. Preserve bytes and permissions; empty exports, recognized local workspaces and followed redirects retain existing admission. An unreadable export refuses inspection rather than being treated as absent.

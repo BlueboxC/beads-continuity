@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/spf13/viper"
+
 	"github.com/steveyegge/beads/internal/atomicfile"
 
 	"gopkg.in/yaml.v3"
@@ -1269,12 +1271,14 @@ func collateralUnsetRefusal(before, after, key string) error {
 		is, isErr = is[:len(was)], nil
 	}
 	paths := make(map[yamlPathKey]*yamlPath)
-	wasLeaves, ok := yamlLeaves(was, paths)
+	held := make(map[yamlHeldNode]*yamlHeldNode)
+	wasLeaves, ok := yamlLeaves(was, paths, held)
 	if !ok {
 		return fmt.Errorf("cannot unset %q: this file nests more than %d levels deep, too deep for bd to check what else commenting out the key would change; remove the key by hand", key, maxYamlLeafDepth)
 	}
-	isLeaves, ok := yamlLeaves(is, paths)
-	if ok && isErr == nil && onlyKeyLeavesRemoved(wasLeaves, isLeaves, key, paths) {
+	isLeaves, ok := yamlLeaves(is, paths, held)
+	if ok && isErr == nil && onlyKeyLeavesRemoved(wasLeaves, isLeaves, key, paths) &&
+		(yamlReadsAsConfig(after) || !yamlReadsAsConfig(before)) {
 		return nil
 	}
 	return fmt.Errorf("cannot unset %q: commenting out the lines that match it would change more of this file than the key itself; remove the key by hand", key)
@@ -1305,16 +1309,18 @@ type yamlLeaf struct {
 	doc   int
 	path  *yamlPath
 	value string
+	held  *yamlHeldNode
 }
 
 const maxYamlLeafDepth = 64
 
-func yamlLeaves(docs []*yaml.Node, paths map[yamlPathKey]*yamlPath) (leaves []yamlLeaf, ok bool) {
+func yamlLeaves(docs []*yaml.Node, paths map[yamlPathKey]*yamlPath, held map[yamlHeldNode]*yamlHeldNode) (leaves []yamlLeaf, ok bool) {
+	cache := make(map[*yaml.Node]*yamlHeldNode)
 	for doc, root := range docs {
 		if yamlNestsDeeper(root, maxYamlLeafDepth) {
 			return nil, false
 		}
-		leaves = appendYamlLeaves(leaves, doc, nil, root, paths)
+		leaves = appendYamlLeaves(leaves, doc, nil, root, paths, held, cache)
 	}
 	return leaves, true
 }
@@ -1347,28 +1353,91 @@ func yamlDocuments(content string) ([]*yaml.Node, error) {
 	}
 }
 
-func appendYamlLeaves(leaves []yamlLeaf, doc int, path *yamlPath, n *yaml.Node, paths map[yamlPathKey]*yamlPath) []yamlLeaf {
+func appendYamlLeaves(leaves []yamlLeaf, doc int, path *yamlPath, n *yaml.Node, paths map[yamlPathKey]*yamlPath, held map[yamlHeldNode]*yamlHeldNode, cache map[*yaml.Node]*yamlHeldNode) []yamlLeaf {
 	switch n.Kind {
 	case yaml.DocumentNode:
 		for _, child := range n.Content {
-			leaves = appendYamlLeaves(leaves, doc, path, child, paths)
+			leaves = appendYamlLeaves(leaves, doc, path, child, paths, held, cache)
 		}
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(n.Content); i += 2 {
-			leaves = appendYamlLeaves(leaves, doc, yamlChildPath(paths, path, n.Content[i].Value), n.Content[i+1], paths)
+			leaves = appendYamlLeaves(leaves, doc, yamlChildPath(paths, path, n.Content[i].Value), n.Content[i+1], paths, held, cache)
 		}
 	case yaml.SequenceNode:
 		for i, item := range n.Content {
-			leaves = appendYamlLeaves(leaves, doc, yamlChildPath(paths, path, strconv.Itoa(i)), item, paths)
+			leaves = appendYamlLeaves(leaves, doc, yamlChildPath(paths, path, strconv.Itoa(i)), item, paths, held, cache)
 		}
 	case yaml.AliasNode:
-		leaves = append(leaves, yamlLeaf{doc: doc, path: path, value: fmt.Sprintf("*%s@%d:%d", n.Value, n.Alias.Line, n.Alias.Column)})
+		leaves = append(leaves, yamlLeaf{doc: doc, path: path, value: fmt.Sprintf("*%s@%d:%d", n.Value, n.Alias.Line, n.Alias.Column), held: yamlHeld(n.Alias, held, cache)})
 	case yaml.ScalarNode:
 		if n.ShortTag() != "!!null" {
 			leaves = append(leaves, yamlLeaf{doc: doc, path: path, value: n.Value})
 		}
 	}
 	return leaves
+}
+
+// Alias/readability protections adapt the residual reported in upstream #7684
+// (gascity-eddie[bot]). Keep the fork's exact, interned comparisons rather than
+// expanding paths or aliases, and use the actual Viper decoder for readability.
+func yamlReadsAsConfig(content string) (ok bool) {
+	defer func() {
+		if recover() != nil {
+			ok = false
+		}
+	}()
+	config := viper.New()
+	config.SetConfigType("yaml")
+	return config.ReadConfig(strings.NewReader(content)) == nil
+}
+
+// Each distinct structural component has one exact identity shared by the
+// before/after documents. Aliases are leaves; following them here would expand
+// repeated references or recurse through cycles. Alias fingerprints retain
+// empty containers, null and tags; ordinary leaves keep their existing no-leaf
+// semantics. All walks remain behind the 64-level guard.
+type yamlHeldNode struct {
+	kind        yaml.Kind
+	tag         string
+	part        string
+	child, next *yamlHeldNode
+}
+
+func yamlHeld(n *yaml.Node, nodes map[yamlHeldNode]*yamlHeldNode, cache map[*yaml.Node]*yamlHeldNode) *yamlHeldNode {
+	if value, ok := cache[n]; ok {
+		return value
+	}
+	intern := func(key yamlHeldNode) *yamlHeldNode {
+		if value, ok := nodes[key]; ok {
+			return value
+		}
+		value := &key
+		nodes[key] = value
+		return value
+	}
+	var value *yamlHeldNode
+	switch n.Kind {
+	case yaml.MappingNode:
+		value = intern(yamlHeldNode{kind: n.Kind})
+		for i := len(n.Content) - 2; i >= 0; i -= 2 {
+			if child := yamlHeld(n.Content[i+1], nodes, cache); child != nil {
+				value = intern(yamlHeldNode{kind: n.Kind, part: n.Content[i].Value, child: child, next: value})
+			}
+		}
+	case yaml.SequenceNode:
+		value = intern(yamlHeldNode{kind: n.Kind})
+		for i := len(n.Content) - 1; i >= 0; i-- {
+			if child := yamlHeld(n.Content[i], nodes, cache); child != nil {
+				value = intern(yamlHeldNode{kind: n.Kind, part: strconv.Itoa(i), child: child, next: value})
+			}
+		}
+	case yaml.AliasNode:
+		value = intern(yamlHeldNode{kind: n.Kind, part: fmt.Sprintf("*%s@%d:%d", n.Value, n.Alias.Line, n.Alias.Column)})
+	case yaml.ScalarNode:
+		value = intern(yamlHeldNode{kind: n.Kind, tag: n.ShortTag(), part: n.Value})
+	}
+	cache[n] = value
+	return value
 }
 
 func onlyKeyLeavesRemoved(was, is []yamlLeaf, key string, paths map[yamlPathKey]*yamlPath) bool {

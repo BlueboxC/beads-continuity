@@ -44,6 +44,9 @@ func TestSweeperContract(t *testing.T) {
 	t.Run("ProtectsLiveDependents", func(t *testing.T) {
 		conformance.RunSweeperProtectsLiveDependents(t, ctx, fixture)
 	})
+	t.Run("ProtectsTransitiveLiveDependents", func(t *testing.T) {
+		conformance.RunSweeperProtectsTransitiveLiveDependents(t, ctx, fixture)
+	})
 	t.Run("ProtectsLiveDependentsAcrossPlanes", func(t *testing.T) {
 		conformance.RunSweeperProtectsLiveDependentsAcrossPlanes(t, ctx, fixture)
 	})
@@ -83,7 +86,7 @@ func TestSweeperContract(t *testing.T) {
 // accessor.
 func newDoltSweeperFixture(t *testing.T, prefix string) (conformance.SweeperFixture, context.Context, func()) {
 	t.Helper()
-	store, storeCleanup := setupTestStore(t)
+	store, storeCleanup := setupConfigCommitTestStore(t)
 	ctx, cancel := testContext(t)
 	stop := func() {
 		cancel()

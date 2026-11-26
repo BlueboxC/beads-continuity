@@ -37,7 +37,7 @@ Root DOX.md and the parent chain remain binding.
 
 - Strict readonly shared workspace gates open files read-only; absent ordinary gates yield empty handles without creation. Existing-only proxy/Graph Preview gates still refuse absent files. Existing gates exclude maintenance, empty handles release safely, and exclusive callers retain creation.
 
-- YAML unset validates the proposed edit before writing: refuse multiline, orphaned or collateral changes; absent keys are exact no-ops. Preserve EOF, private user-file permissions and whole-document indentation. Public unset APIs retain error-only results. Collateral validation interns exact path components across the before/after trees rather than expanding ancestor strings per leaf; retain the 64-level limit and alias identity.
+- YAML unset validates the proposed edit before writing: refuse multiline, orphaned or collateral changes; absent keys are exact no-ops. Preserve EOF, private user-file permissions and whole-document indentation. Public unset APIs retain error-only results. Collateral validation interns exact path components and alias referent structures across the before/after trees without expanding paths or aliases; retain the64-level limit,anchor identity,empty containers,null and scalar tags. Proposed edits must remain readable by the selected Viper codec when the original was readable. Ordinary empty/null values retain their prior unset behavior.
 
 - Embedded dependency corrections retain explicit main-module pins for both Dolt and its SQL analyzer. View alias identity must survive normal/prepared predicates; preserve existing diff/savepoint behavior and qualify the complete tuple before installation.
 
@@ -82,6 +82,8 @@ Root DOX.md and the parent chain remain binding.
 - WorkspaceConfig Settings reject keys over 255 Unicode code points and values over 65,535 bytes before SQL, preserving typed validation/field-length causes. KV, memory and metadata roles retain their own existing capacity and validation.
 
 - Version-marker reconciliation compares dotted release cores, ignoring prerelease/build suffixes. Candidate and release markers replace one another without raising the high-water mark within that release; genuinely older release cores refuse before writes. This is distinct from diagnostic SemVer ordering.
+
+- Sweep live-dependent protection propagates along protecting incoming edges through closed candidates, with a visited set for cycles. Preserve cross-plane reads, protecting edge types and dry-run/execution parity.
 
 ## Work Guidance
 
