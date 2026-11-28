@@ -258,6 +258,14 @@ func TestContextRepository_RepoContextAndRole(t *testing.T) {
 	require.NoError(t, os.MkdirAll(beadsDir, 0o750))
 	require.NoError(t, os.WriteFile(filepath.Join(beadsDir, "metadata.json"), []byte("{}"), 0o600))
 
+	// BEADS_DIR is external only when CWD belongs to another Git repository.
+	// Supply that repository explicitly instead of depending on the test runner.
+	cwdRepo := t.TempDir()
+	cmd = exec.Command("git", "init")
+	cmd.Dir = cwdRepo
+	require.NoError(t, cmd.Run())
+	t.Chdir(cwdRepo)
+
 	t.Setenv("BEADS_DIR", beadsDir)
 	beads.ResetCaches()
 	git.ResetCaches()

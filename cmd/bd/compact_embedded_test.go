@@ -5,6 +5,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -589,11 +590,12 @@ func TestEmbeddedCompactMisdatedOldWindow(t *testing.T) {
 	})
 }
 
-// TestEmbeddedCompactAbortsDivergentReplay drives the executor directly with
-// the #6645 plan the planner now refuses (squash to B, replay A). The replay
-// resurrects "edit A", so Compact must notice the committed data differs from
-// main before the swap, leave main untouched, and remove its temp branch.
-func TestEmbeddedCompactAbortsDivergentReplay(t *testing.T) {
+// TestEmbeddedCompactRefusesNonHeadReplay drives the executor directly with
+// the #6645 plan the planner refuses (squash to B, replay A). Since A is not
+// main's head, the head guard must reject it before creating a temp branch.
+// TestCompactDivergentReplayRefusesBeforePublishing separately exercises the
+// final replay comparison for a plan that reaches that stage.
+func TestEmbeddedCompactRefusesNonHeadReplay(t *testing.T) {
 	if os.Getenv("BEADS_TEST_EMBEDDED_DOLT") != "1" {
 		t.Skip("set BEADS_TEST_EMBEDDED_DOLT=1 to run embedded dolt integration tests")
 	}
@@ -610,8 +612,8 @@ func TestEmbeddedCompactAbortsDivergentReplay(t *testing.T) {
 		}
 		compactErr = versioncontrolops.Compact(t.Context(), conn, root, f.b.Hash, before.logCount-1, []string{f.a.Hash})
 	})
-	if compactErr == nil || !strings.Contains(compactErr.Error(), "replayed history differs from main") {
-		t.Errorf("Compact error = %v, want the replay divergence abort", compactErr)
+	if !errors.Is(compactErr, versioncontrolops.ErrMainMoved) {
+		t.Errorf("Compact error = %v, want the non-head replay guard", compactErr)
 	}
 
 	if got := bdShow(t, f.bd, f.dir, f.issueID).Title; got != "ORIGINAL" {

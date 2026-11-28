@@ -657,6 +657,10 @@ SECURITY.md describes the existing removal of anonymous Beads usage metrics and 
 
 The pinned engine includes local/remote branch heads, deduplicated starting commits and HEAD decoration in `DOLT_LOG('--all')`. Mixed --all/two-dot/three-dot arguments refuse before traversal; ordinary ranges, exclusions, table filters and the every-common-ancestor three-dot guard remain qualified in normal/prepared execution. Native old/new backup round trips include remote refs, new writes, full GC and old-engine cold reads. Driver, analyzer, schema, Graph Preview history admission and external CLI/server policy are unchanged.
 
+### Conflict metadata address bounds
+
+The pinned Dolt dependency `1ee4833f55b357dbac1fd83f1361ae8ee778268c` validates artifact-value tuple field counts and the first JSON-field offset before decoding conflict metadata. Two malformed values previously panicked; they now return errors. The focused regression preserves a valid legacy base-address read, unrelated metadata, empty and opaque values, and malformed JSON refusal. The existing Full-Text, branch-log, view, diff and backup behavior remains separately qualified. This source fixture does not establish remote admission or actual GC-worker impact.
+
 ### Bounded MySQL handshake parsing
 
 The network driver retains official go-sql-driver/mysql v1.10.0 under third_party/mysql with the original MPL-2.0 license and attribution. A minimal correction checks the version terminator and mandatory greeting lengths before slicing, returning ErrMalformPkt instead of panicking. The same correction was reproduced and tested against official v1.10.0 and v1.10.1, including database/sql PingContext, truncated prefixes, short/full packets and MariaDB flags. The root and both standalone example modules explicitly select the local source because Go replacements are not transitive. The driver correction left its Dolt, analyzer, schema and graph-generation pins in place. Server-dependent skips and the excluded outbound timeout test are not real-server qualification.

@@ -61,7 +61,7 @@ func leftoverRemoteRows(gitURL, azURL string) *sqlmock.Rows {
 // physical Dolt database lock. Matching SQL and disk remotes alone are
 // insufficient.
 func TestCLIRoutesUseALeftoverDatabaseOnlyWhereBdRunsTheServer(t *testing.T) {
-	testutil.RequireDoltBinary(t)
+	testutil.RequireDoltCLIOnly(t)
 	clearPredicateEnv(t)
 	clearCloudAuthEnv(t)
 	t.Setenv("AZURE_STORAGE_ACCOUNT", "account")
@@ -127,6 +127,7 @@ func TestCLIRoutesUseALeftoverDatabaseOnlyWhereBdRunsTheServer(t *testing.T) {
 
 			if tc.wantCLI {
 				markCLIDirServed(t, cliDir, tc.bdServerOnPort)
+				fakePersistedCLIRemoteListing(t, cliDir)
 			}
 
 			for _, tt := range routes {
@@ -163,6 +164,34 @@ func TestCLIRoutesUseALeftoverDatabaseOnlyWhereBdRunsTheServer(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fakePersistedCLIRemoteListing reads the remotes created by the real Dolt
+// CLI before the fixture marks this directory as served. The marker has a
+// physical lock but no listening server, so a subsequent real `remote -v`
+// cannot connect. Refuse every CLI mutation: this test exercises the route
+// decision, while separate tests exercise real remote materialization.
+func fakePersistedCLIRemoteListing(t *testing.T, cliDir string) {
+	t.Helper()
+	remotes, err := doltutil.PersistedRemotes(cliDir)
+	if err != nil || len(remotes) == 0 {
+		t.Fatalf("read fixture remotes before server marker: %v; count=%d", err, len(remotes))
+	}
+	binDir := t.TempDir()
+	listing := filepath.Join(binDir, "remotes.txt")
+	var lines strings.Builder
+	for _, remote := range remotes {
+		fmt.Fprintf(&lines, "%s %s\n", remote.Name, remote.URL)
+	}
+	if err := os.WriteFile(listing, []byte(lines.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\n[ \"$1 $2\" = 'remote -v' ] || exit 64\ncat \"$DOLT_TEST_REMOTE_LIST\"\n"
+	if err := os.WriteFile(filepath.Join(binDir, "dolt"), []byte(script), 0o755); err != nil { // #nosec G306 -- executable test fixture
+		t.Fatal(err)
+	}
+	t.Setenv("DOLT_TEST_REMOTE_LIST", listing)
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 // markCLIDirServed simulates Dolt's physical-directory admission evidence.

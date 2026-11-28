@@ -295,4 +295,4 @@ replace github.com/go-sql-driver/mysql => ./third_party/mysql
 
 replace github.com/dolthub/go-mysql-server => github.com/BlueboxC/go-mysql-server v0.0.0-20261126184752-f5ea1f149d7f
 
-replace github.com/dolthub/dolt/go => github.com/BlueboxC/dolt/go v0.0.0-20261126190026-2109cc9bd498
+replace github.com/dolthub/dolt/go => github.com/BlueboxC/dolt/go v0.0.0-20261127094642-1ee4833f55b3

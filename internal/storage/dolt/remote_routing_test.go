@@ -188,7 +188,7 @@ func TestCLIRoutingFallsBackToSQLWhenNoCLIDir(t *testing.T) {
 // Needs the dolt binary (real CLI repo for remote materialization checks)
 // plus sqlmock for the empty server-side listing; no test server.
 func TestPrepareCLIRouteForGitProtocolColdStartWindow(t *testing.T) {
-	testutil.RequireDoltBinary(t)
+	testutil.RequireDoltCLIOnly(t)
 	clearPredicateEnv(t)
 	ctx := context.Background()
 
@@ -218,7 +218,6 @@ func TestPrepareCLIRouteForGitProtocolColdStartWindow(t *testing.T) {
 			db:         db,
 		}
 		initLocalDoltRepoForRemote(t, store.CLIDir())
-		markCLIDirServed(t, store.CLIDir(), port)
 		return store
 	}
 
@@ -228,6 +227,8 @@ func TestPrepareCLIRouteForGitProtocolColdStartWindow(t *testing.T) {
 		if err := doltutil.AddCLIRemote(store.CLIDir(), "origin", url); err != nil {
 			t.Fatalf("AddCLIRemote: %v", err)
 		}
+		markCLIDirServed(t, store.CLIDir(), 3310)
+		fakePersistedCLIRemoteListing(t, store.CLIDir())
 
 		useCLI, err := store.prepareCLIRouteForGitProtocol(ctx, "origin")
 		if err != nil {
@@ -243,6 +244,8 @@ func TestPrepareCLIRouteForGitProtocolColdStartWindow(t *testing.T) {
 		if err := doltutil.AddCLIRemote(store.CLIDir(), "origin", "https://doltremoteapi.dolthub.com/org/repo"); err != nil {
 			t.Fatalf("AddCLIRemote: %v", err)
 		}
+		markCLIDirServed(t, store.CLIDir(), 3310)
+		fakePersistedCLIRemoteListing(t, store.CLIDir())
 
 		_, err := store.prepareCLIRouteForGitProtocol(ctx, "origin")
 		if err == nil {
@@ -257,6 +260,7 @@ func TestPrepareCLIRouteForGitProtocolColdStartWindow(t *testing.T) {
 
 	t.Run("nothing_persisted_keeps_sql_fallback", func(t *testing.T) {
 		store := newColdStore(t)
+		markCLIDirServed(t, store.CLIDir(), 3310)
 
 		useCLI, err := store.prepareCLIRouteForGitProtocol(ctx, "origin")
 		if err != nil {

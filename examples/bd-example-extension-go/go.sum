@@ -173,6 +173,8 @@ github.com/BlueboxC/dolt/go v0.0.0-20261028184935-1755bb696745 h1:QJGjatpAzcgAxe
 github.com/BlueboxC/dolt/go v0.0.0-20261028184935-1755bb696745/go.mod h1:XGVvTDMGPmxtvl9dofp5NuQTOOGY/HTSv+7OOjxfuSQ=
 github.com/BlueboxC/dolt/go v0.0.0-20261126190026-2109cc9bd498 h1:+ladd3fhieKmnDK6pR91pgjqhgp8xzgi0KkRmH96Vy0=
 github.com/BlueboxC/dolt/go v0.0.0-20261126190026-2109cc9bd498/go.mod h1:FrOqkrGqJ7r0B4x6DP6eGEqb6/qgGknIcjli7EYd3ts=
+github.com/BlueboxC/dolt/go v0.0.0-20261127094642-1ee4833f55b3 h1:arjhRgMgsWSoNQ6xPlSgYK/26sJ68ps6kKnvr7LpXSc=
+github.com/BlueboxC/dolt/go v0.0.0-20261127094642-1ee4833f55b3/go.mod h1:FrOqkrGqJ7r0B4x6DP6eGEqb6/qgGknIcjli7EYd3ts=
 github.com/BlueboxC/go-mysql-server v0.0.0-20261023131544-5d41f2e0332a h1:PS81uEv9YqFYwPi/s6fKCz5JZRvfQLwCQJRDHM/BOCs=
 github.com/BlueboxC/go-mysql-server v0.0.0-20261023131544-5d41f2e0332a/go.mod h1:VhQ7RKsxaIO4BFZ6cvMyHcaXW5MrgZPLF45USFxtttc=
 github.com/BlueboxC/go-mysql-server v0.0.0-20261024112522-1aa8b38f5b78 h1:ZvuDZshjwhhIzJHS6K2slQLtqDQPmmD7PTooeKw23yc=

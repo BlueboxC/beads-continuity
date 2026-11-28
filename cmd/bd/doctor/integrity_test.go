@@ -66,7 +66,9 @@ func TestIntegrityChecks_EmptyBeadsDir(t *testing.T) {
 // TestCheckDeletionsManifest_LegacyFile tests the specific case where a legacy
 // deletions.jsonl file exists and should trigger a warning.
 func TestCheckDeletionsManifest_LegacyFile(t *testing.T) {
-	tmpDir := t.TempDir()
+	// The check queries Git from the process working directory.
+	// Keep both the repository and the caller inside this disposable fixture.
+	tmpDir := newGitRepo(t)
 	beadsDir := filepath.Join(tmpDir, ".beads")
 	if err := os.Mkdir(beadsDir, 0755); err != nil {
 		t.Fatal(err)
@@ -78,7 +80,8 @@ func TestCheckDeletionsManifest_LegacyFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	check := CheckDeletionsManifest(tmpDir)
+	var check DoctorCheck
+	runInDir(t, tmpDir, func() { check = CheckDeletionsManifest(tmpDir) })
 
 	// Should warn about legacy deletions file
 	if check.Status != StatusWarning {
