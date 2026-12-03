@@ -10,6 +10,8 @@ In-process Dolt storage and its lifecycle.
 
 ## Local Contracts
 
+- The optional event change token reads the manifest and journal length relative to the selected database root without opening the engine. Unavailable tokens retain the command's ordinary polling path.
+
 Root DOX.md and the parent chain remain binding.
 
 - Local backup restore rehearses native restore and commit with the pinned engine in a disposable directory before replacing the destination. Refuse incompatible backups with their underlying error; do not discard unknown fields. Qualified engine upgrades retain this guard, verify older and newer native backups, subsequent writes/reopen and a second backup/restore, and preserve the prior database/binary recovery set. This costs an additional temporary restore and is not atomic publication or protection against source changes between rehearsal and restore. Readonly/closed stores refuse before creating the rehearsal.

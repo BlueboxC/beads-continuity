@@ -10,6 +10,8 @@ Commands, flags, help, output and CLI fixtures.
 
 ## Local Contracts
 
+- Embedded events follow skips idle journal opens only while a non-empty change token stays unchanged. Read at least once per minute, keep draining full pages and keep ordinary polling for proxied or unavailable tokens.
+
 Root DOX.md and the parent chain remain binding.
 
 - Root --version and -V remain store-free before graph metadata, marker or route admission. They do not provision, migrate or read a database, including incomplete/future/corrupt workspaces; data commands retain their admission guards.

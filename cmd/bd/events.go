@@ -17,10 +17,12 @@ import (
 	"github.com/steveyegge/beads/internal/storage/uow"
 )
 
-// eventFollowPollInterval is how often `bd events tail --follow` polls the
-// journal table for new rows. The journal is a local table read, so polling is
-// cheap; a one-second cadence keeps a live consumer responsive without busy-waiting.
-const eventFollowPollInterval = time.Second
+// Follow checks each second and reads at least once per minute even when
+// the store reports an unchanged token.
+var (
+	eventFollowPollInterval = time.Second
+	eventFollowMaxSkip      = time.Minute
+)
 
 // bd events reads and manages the durable events journal
 // (bd_events_journal). The journal is an append-only, seq-ordered record of
@@ -279,11 +281,14 @@ func noticeEventsJournalDisabled(beadsDir string) {
 func runEventsTail(ctx context.Context, since int64, limit int, follow bool) error {
 	noticeEventsJournalDisabled(beads.FindBeadsDir())
 	enc := json.NewEncoder(os.Stdout)
+	// A full page can leave pending rows without another token change.
+	full := false
 	emit := func(from int64) (int64, error) {
 		rows, err := readJournal(ctx, from, limit)
 		if err != nil {
 			return from, err
 		}
+		full = limit > 0 && len(rows) >= limit
 		for _, r := range rows {
 			if err := enc.Encode(r); err != nil {
 				return from, err
@@ -295,6 +300,11 @@ func runEventsTail(ctx context.Context, since int64, limit int, follow bool) err
 		return from, nil
 	}
 
+	var seen string
+	if follow {
+		seen = followChangeToken(ctx)
+	}
+	lastRead := time.Now()
 	last, err := emit(since)
 	if err != nil {
 		return reportEventsTruncated(err, false)
@@ -302,9 +312,6 @@ func runEventsTail(ctx context.Context, since int64, limit int, follow bool) err
 	if !follow {
 		return nil
 	}
-	// Follow: poll for rows with seq beyond the last one emitted. The journal is
-	// a local table read, so a modest poll cadence is cheap. Stop on Ctrl-C
-	// (rootCtx is signal-aware), reporting no error for a clean interruption.
 	ticker := time.NewTicker(eventFollowPollInterval)
 	defer ticker.Stop()
 	for {
@@ -312,11 +319,28 @@ func runEventsTail(ctx context.Context, since int64, limit int, follow bool) err
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
+			tok := followChangeToken(ctx)
+			if !full && tok != "" && tok == seen && time.Since(lastRead) < eventFollowMaxSkip {
+				continue
+			}
+			seen, lastRead = tok, time.Now()
 			if last, err = emit(last); err != nil {
 				return reportEventsTruncated(err, true)
 			}
 		}
 	}
+}
+
+// followChangeToken returns an empty token when the follower must poll.
+func followChangeToken(ctx context.Context) string {
+	if usesProxiedServer() {
+		return ""
+	}
+	tok, err := storage.StoreChangeToken(ctx, store)
+	if err != nil {
+		return ""
+	}
+	return tok
 }
 
 func runEventsPrune(ctx context.Context, before int64) error {
