@@ -10,6 +10,8 @@ Persistence transaction composition and completion.
 
 ## Local Contracts
 
+- Retire a failed schema attempt's pinned SQL connection before retrying. Keep the original error, its retry classification and applied-count contract. A successful attempt keeps its session.
+
 Root DOX.md and the parent chain remain binding.
 
 - Managed and external SQL providers resolve the authenticated workspace proxy for each new physical pooled connection. Preserve selected database, credentials, TLS and upstream identity; do not replay queries/transactions or disable idle limits. Schema bootstrap keeps its pinned endpoint and existing migration authority.

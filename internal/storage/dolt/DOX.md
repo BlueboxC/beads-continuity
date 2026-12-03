@@ -10,6 +10,8 @@ SQL-backed Dolt storage and backend-specific operations.
 
 ## Local Contracts
 
+- Retire a failed schema attempt's pinned SQL connection before retrying. Keep the original error, its retry classification and applied-count contract. A successful attempt keeps its session.
+
 Root DOX.md and the parent chain remain binding.
 
 - Write transactions roll back on panic before propagating it, releasing the pool session. Committed writes and ordinary error rollback retain their existing no-replay behavior.

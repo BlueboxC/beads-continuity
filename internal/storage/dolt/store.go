@@ -2894,12 +2894,19 @@ func initSchemaOnDBWithBootstrapHeal(
 	db *sql.DB,
 	bootstrapHeal *schema.FreshBootstrapHealCapability,
 	endpoint string,
-) (int, error) {
+) (applied int, err error) {
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("schema: pin connection: %w", err)
 	}
-	defer conn.Close()
+	defer func() {
+		if err != nil {
+			// A failed attempt can leave session-local state behind. Keep
+			// the original verdict while retiring the physical connection.
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+		_ = conn.Close()
+	}()
 
 	var dbName string
 	if err := conn.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&dbName); err != nil {
@@ -2910,7 +2917,7 @@ func initSchemaOnDBWithBootstrapHeal(
 	if bootstrapHeal != nil {
 		opts = append(opts, schema.WithFreshBootstrapHeal(bootstrapHeal, endpoint))
 	}
-	applied, err := schema.MigrateUpWithLock(ctx, conn, dbName, opts...)
+	applied, err = schema.MigrateUpWithLock(ctx, conn, dbName, opts...)
 	if err != nil {
 		return applied, fmt.Errorf("schema migration: %w", err)
 	}

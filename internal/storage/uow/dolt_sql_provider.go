@@ -278,7 +278,7 @@ func (p *doltSQLProvider) initSchema(ctx context.Context, database string) error
 // connection and fans out to the team-server, preview, or migrating open path.
 // Each path returns a bare error for a serialization retry and backoff.Permanent
 // for a terminal failure.
-func (p *doltSQLProvider) initSchemaAttempt(ctx context.Context, database string, preparer *bootstrapPreparer) error {
+func (p *doltSQLProvider) initSchemaAttempt(ctx context.Context, database string, preparer *bootstrapPreparer) (err error) {
 	conn, err := p.db.Conn(ctx)
 	if err != nil {
 		if isSerializationError(err) {
@@ -286,7 +286,14 @@ func (p *doltSQLProvider) initSchemaAttempt(ctx context.Context, database string
 		}
 		return backoff.Permanent(fmt.Errorf("uow: pin connection: %w", err))
 	}
-	defer conn.Close()
+	defer func() {
+		if err != nil {
+			// A failed attempt can leave session-local state behind. Keep
+			// the original verdict while retiring the physical connection.
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+		_ = conn.Close()
+	}()
 
 	if p.teamServer {
 		return p.verifyTeamServerSchema(ctx, conn, database)
