@@ -15,3 +15,9 @@ python3 -B -m unittest discover -s scripts -p 'test_beads140_lineage.py'
 In the native rehearsal, the official Beads 1.4.0 binary rejected the original fork cursor. It reached ordinary 74 and ignored 31 on the projected restore. Its four release hashes matched their source files. Both fork archive ledgers, a blocked parent and child, an event's actor provenance and the source branch reference survived. The original workspace still read successfully with the original fork binary after a separate write in the migrated candidate.
 
 The release migration bodies are maintained by the [upstream Beads contributors](https://github.com/gastownhall/beads/tree/v1.4.0/internal/storage/schema/migrations). The projection keeps their identities distinct from the existing fork repairs.
+
+## Standalone Dolt and Preview3 verification
+
+Beads 1.4.0 read and wrote the migrated ordinary fixture through an owned Dolt 2.8.4 SQL server. A stopped-server readback confirmed that the write reached that repository. The older fork refused the new cursor and recovered its original data from the matched native checkpoint.
+
+The existing fork CLI recovered a synthetic Preview3 schema 11, generation 13 store from a Dolt 2.7.6 checkpoint in Dolt 2.8.4. Its authority, current records, memory, retained version listing and history reference matched. A later write survived a new 2.8.4 backup and restore, and a separate 2.7.6 restore reproduced the original view. The relocated workspace refused the same authority. These rehearsals qualify the standalone server paths. The embedded Dolt, GMS and Vitess combination requires separate qualification.
