@@ -28,6 +28,8 @@ Root DOX.md and the parent chain remain binding.
 
 - The explicit testing.Short allowlist includes third_party/mysql/driver_test.go::TestIssue1567, upstream's cancellation-race stress test with 1,000 Ping attempts (10 in short mode). Preserve its source and the exact path/function exception; do not exclude third_party wholesale.
 
+- The Beads 1.4.0 lineage projection is a copy-only qualification recipe for an ordinary native restore. Validate the four known fork hashes, archive both ledgers before exposing the upstream cursors, and keep Preview3 on its existing authority and format. The helper prepares SQL without opening a store. See [the rehearsal contract](README-beads140-migration.md).
+
 ## Work Guidance
 
 Generated CLI freshness checks compare generated pages while excluding DOX.md work contracts; DOX reachability is checked separately.
