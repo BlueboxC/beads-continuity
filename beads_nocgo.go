@@ -15,14 +15,17 @@ import (
 // for the given .beads directory. In non-CGO builds, only Dolt server mode is
 // supported; embedded Dolt returns an error directing the user to server mode.
 //
+// Proxied-server workspaces return ErrProxiedServerUnsupported unless server
+// mode is forced and BEADS_DOLT_SERVER_PORT names a direct Dolt endpoint.
+//
 // beadsDir is the path to the .beads directory.
 func OpenBestAvailable(ctx context.Context, beadsDir string) (Storage, error) {
 	discovered, err := configfile.LoadNativeForDiscovery(beadsDir)
 	if err != nil {
 		return nil, fmt.Errorf("loading storage metadata: %w", err)
 	}
-	if discovered != nil && !configfile.IsSupportedBackend(discovered.Backend) {
-		return nil, configuredBackendUnavailable(discovered.Backend, beadsDir, discovered)
+	if err := checkBestAvailableWorkspace(beadsDir, discovered); err != nil {
+		return nil, err
 	}
 	cfg, err := configfile.Load(beadsDir)
 	if err != nil {

@@ -28,7 +28,7 @@ Root owns fork policy, public API packages, license, build/version files, small 
 
 - Graph Preview is a separate explicit workspace format adapted from versioned-beads/beads. Preserve the ordinary v1.3.1 API, continuity planes and project data. New graph workspaces use the existing Dolt engine and the fork continuity adapter; never convert existing projects implicitly. Human knowledge binds canonical retained Memories through private key pointers; derived code/catalogs and observed activity remain separate projections in that same database.
 
-- Public metadata-driven opens refuse unsupported formats/backends through non-migrating discovery before creating coordination gates or migrating legacy config.json. Error remedies name the existing metadata file; failed opens return an untyped nil storage. Registered extension dispatch remains supported by OpenBestAvailable.
+- Public metadata-driven opens refuse unsupported formats/backends through non-migrating discovery before creating coordination gates or migrating legacy config.json. Error remedies name the existing metadata file; failed opens return an untyped nil storage. Registered extension dispatch remains supported by OpenBestAvailable. It refuses proxied-server workspaces before metadata writes or a fallback open, while preserving the explicit direct-server route with forced server mode and a valid BEADS_DOLT_SERVER_PORT.
 
 - The MySQL network driver uses the retained official v1.10.0 source in `third_party/mysql` plus qualified handshake bounds checks; incomplete greetings return ErrMalformPkt. Root and independent examples select it explicitly. This changes neither the embedded Dolt engine nor database formats.
 

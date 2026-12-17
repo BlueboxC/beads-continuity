@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/steveyegge/beads/internal/beads"
@@ -49,6 +50,32 @@ func configuredBackendUnavailable(backend, beadsDir string, cfg *configfile.Conf
 	default:
 		return configfile.UnknownBackendErrorAt(backend, beadsDir, cfg)
 	}
+}
+
+// ErrProxiedServerUnsupported reports that OpenBestAvailable cannot serve a
+// proxied-server workspace through the SDK. Callers can match it with errors.Is.
+var ErrProxiedServerUnsupported = errors.New("beads: the Go SDK cannot open a proxied-server workspace")
+
+// checkBestAvailableWorkspace uses the metadata already read for non-mutating
+// discovery so a proxied workspace cannot fall through to a different store.
+// Preserve the existing direct-server route when explicitly forced at a named
+// port. A port alone does not select that route.
+func checkBestAvailableWorkspace(beadsDir string, cfg *configfile.Config) error {
+	if cfg == nil {
+		return nil
+	}
+	if !configfile.IsSupportedBackend(cfg.Backend) {
+		return configuredBackendUnavailable(cfg.Backend, beadsDir, cfg)
+	}
+	if !cfg.IsDoltProxiedServerMode() {
+		return nil
+	}
+	port, err := strconv.Atoi(os.Getenv("BEADS_DOLT_SERVER_PORT"))
+	if cfg.IsDoltServerMode() && err == nil && port > 0 && port <= 65535 {
+		return nil
+	}
+	return fmt.Errorf("%w: %s sets dolt_mode %q; %s. Run bd in that workspace",
+		ErrProxiedServerUnsupported, configfile.MetadataFilePath(beadsDir), cfg.DoltMode, configfile.BackendNotOpenedGuarantee)
 }
 
 // Transaction provides atomic multi-operation support within a database transaction.

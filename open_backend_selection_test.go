@@ -246,3 +246,52 @@ func TestFindDatabasePathDiscoversRegisteredWorkspace(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenBestAvailableProxiedWorkspaceRouting(t *testing.T) {
+	tests := []struct {
+		name, file, serverMode, sharedServer, port string
+	}{
+		{name: "default", file: "metadata.json"},
+		{name: "legacy metadata", file: "config.json"},
+		{name: "forced server", file: "metadata.json", serverMode: "1"},
+		{name: "forced shared server", file: "metadata.json", sharedServer: "true"},
+		{name: "port only", file: "metadata.json", port: "1"},
+		{name: "invalid port", file: "metadata.json", serverMode: "1", port: "65536"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("BEADS_DOLT_SERVER_MODE", tt.serverMode)
+			t.Setenv("BEADS_DOLT_SHARED_SERVER", tt.sharedServer)
+			t.Setenv("BEADS_DOLT_SERVER_PORT", tt.port)
+			t.Setenv("BEADS_DOLT_PORT", "1")
+			t.Setenv("BEADS_DOLT_SERVER_HOST", "127.0.0.1")
+			t.Setenv("BEADS_DOLT_AUTO_START", "0")
+			t.Setenv("BEADS_SHARED_SERVER_DIR", t.TempDir())
+
+			beadsDir := t.TempDir()
+			metadata := filepath.Join(beadsDir, tt.file)
+			const body = `{"dolt_mode":"Proxied-Server","future_binding":"keep-me"}`
+			if err := os.WriteFile(metadata, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			store, err := beads.OpenBestAvailable(t.Context(), beadsDir)
+			if store != nil {
+				_ = store.Close()
+				t.Error("proxied workspace returned a store")
+			}
+			for _, want := range []string{"cannot open a proxied-server workspace", metadata, "Run bd"} {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want %q", err, want)
+				}
+			}
+			got, readErr := os.ReadFile(metadata)
+			if readErr != nil || string(got) != body {
+				t.Errorf("metadata changed: %q, %v", got, readErr)
+			}
+			files, err := os.ReadDir(beadsDir)
+			if err != nil || len(files) != 1 || files[0].Name() != tt.file {
+				t.Errorf("workspace entries = %v, %v, want original metadata only", files, err)
+			}
+		})
+	}
+}
