@@ -29,8 +29,25 @@ const MaxInput = 8 * 1024 * 1024
 const MaxRecord = 12 * 1024
 
 type Settings struct {
-	Version int  `json:"version"`
-	Enabled bool `json:"enabled"`
+	Version  int  `json:"version"`
+	Enabled  bool `json:"enabled"`
+	Buffered bool `json:"buffered,omitempty"`
+}
+
+// CaptureEnabled accepts the current explicit opt-in setting.
+func CaptureEnabled(raw string) bool {
+	return captureEnabled(raw, false)
+}
+
+// BufferEnabled requires the separate explicit buffered-capture opt-in.
+func BufferEnabled(raw string) bool {
+	return captureEnabled(raw, true)
+}
+
+func captureEnabled(raw string, buffered bool) bool {
+	var settings Settings
+	return json.Unmarshal([]byte(raw), &settings) == nil && settings.Version == 1 &&
+		settings.Enabled && (!buffered || settings.Buffered)
 }
 
 type Input struct {
@@ -285,30 +302,53 @@ func clean(text string, max int) string {
 	return result
 }
 
-// Save appends a content-addressed event; identical retries do not write.
-func Save(ctx context.Context, m memoryops.Memories, e Event) (bool, error) {
+// EncodeEnvelope checks and serializes the immutable metadata of an observation.
+func (e Event) EncodeEnvelope() (key, value string, err error) {
 	raw, err := json.Marshal(e)
 	if err != nil || len(raw) > MaxRecord {
-		return false, errors.New("invalid activity envelope")
+		return "", "", errors.New("invalid activity envelope")
 	}
-	key := Prefix + "event/" + e.ID
+	key, value = Prefix+"event/"+e.ID, string(raw)
+	if _, err := decodeEvent(key, value); err != nil {
+		return "", "", err
+	}
+	return key, value, nil
+}
+
+// CheckRetry accepts the same event while preserving its original observation time.
+func (e Event) CheckRetry(prior string) error {
+	var old Event
+	if json.Unmarshal([]byte(prior), &old) != nil {
+		return errors.New("unreadable prior activity event")
+	}
+	old.ObservedAt = e.ObservedAt
+	previous, _ := json.Marshal(old)
+	next, _ := json.Marshal(e)
+	if !bytes.Equal(previous, next) {
+		return errors.New("activity identity conflict")
+	}
+	return nil
+}
+
+// Save appends a content-addressed event; identical retries do not write.
+func Save(ctx context.Context, m memoryops.Memories, e Event) (bool, error) {
+	if journal, ok := m.(interface {
+		AppendActivity(context.Context, Event) (bool, error)
+	}); ok {
+		return journal.AppendActivity(ctx, e)
+	}
+	key, value, err := e.EncodeEnvelope()
+	if err != nil {
+		return false, err
+	}
 	prior, err := m.Recall(ctx, memoryops.RecallRequest{Key: key})
 	if err != nil {
 		return false, err
 	}
 	if prior.Found {
-		var old Event
-		if json.Unmarshal([]byte(prior.Value), &old) != nil {
-			return false, errors.New("unreadable prior activity event")
-		}
-		old.ObservedAt = e.ObservedAt
-		previous, _ := json.Marshal(old)
-		if string(previous) != string(raw) {
-			return false, errors.New("activity identity conflict")
-		}
-		return false, nil
+		return false, e.CheckRetry(prior.Value)
 	}
-	_, err = m.Remember(ctx, memoryops.RememberRequest{Key: key, Content: string(raw)})
+	_, err = m.Remember(ctx, memoryops.RememberRequest{Key: key, Content: value})
 	return err == nil, err
 }
 
@@ -353,12 +393,8 @@ func ReadRows(settings string, rows iter.Seq2[string, string], session, turn str
 }
 
 func readRows(settingsRaw string, rows iter.Seq2[string, string], session, turn string, limit int, kind string) View {
-	v := View{Events: []Event{}}
+	v := View{Enabled: CaptureEnabled(settingsRaw), Events: []Event{}}
 	selected := recentEvents{}
-	var settings Settings
-	if json.Unmarshal([]byte(settingsRaw), &settings) == nil && settings.Version == 1 {
-		v.Enabled = settings.Enabled
-	}
 	for key, raw := range rows {
 		if !strings.HasPrefix(key, Prefix+"event/") {
 			continue

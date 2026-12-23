@@ -201,10 +201,11 @@ func (s *Store) withTypeValidationTx(ctx context.Context, fn func(*sql.Tx) error
 // for validation, then rolls back. Selected graph mutations opt into validation;
 // native payload-only readers and writers retain withTx behavior.
 type txPolicy struct {
-	mayWrite      bool
-	commit        bool
-	validateTypes bool // mutations affecting the selected graph, including import dry-runs
-	conversion    bool // separately restored conversion candidate, never an ordinary writer
+	mayWrite       bool
+	commit         bool
+	validateTypes  bool  // mutations affecting the selected graph, including import dry-runs
+	conversion     bool  // separately restored conversion candidate, never an ordinary writer
+	activityAppend *bool // set only after at least one new observational config row is staged
 }
 
 func (s *Store) withTxPolicy(ctx context.Context, policy txPolicy, fn func(*sql.Tx) error) (err error) {
@@ -264,21 +265,34 @@ func (s *Store) withTxPolicy(ctx context.Context, policy txPolicy, fn func(*sql.
 		if err = checkBinding(ctx, tx, s.options); err != nil {
 			return err
 		}
-		before, err = readAcquisitionUsage(ctx, tx)
-		if err != nil {
-			return err
+		if policy.activityAppend == nil {
+			before, err = readAcquisitionUsage(ctx, tx)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if err = fn(tx); err != nil {
 		return err
 	}
 	if policy.mayWrite && !policy.conversion {
-		after, usageErr := readAcquisitionUsage(ctx, tx)
-		if usageErr != nil {
-			return usageErr
-		}
-		if err = checkProfileGrowth(s.options.OperationalProfile, before, after); err != nil {
-			return err
+		if policy.activityAppend == nil {
+			after, usageErr := readAcquisitionUsage(ctx, tx)
+			if usageErr != nil {
+				return usageErr
+			}
+			if err = checkProfileGrowth(s.options.OperationalProfile, before, after); err != nil {
+				return err
+			}
+		} else {
+			if !*policy.activityAppend {
+				err = rollback()
+				finished = true
+				return err
+			}
+			if err = s.checkActivityAppendCapacity(ctx, tx); err != nil {
+				return err
+			}
 		}
 		if err = checkCurrentIssueAuthority(ctx, tx); err != nil {
 			return err

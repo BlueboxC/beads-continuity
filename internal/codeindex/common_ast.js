@@ -169,6 +169,22 @@ function analyze(source,parser){
    for(const c of out.symbols)if(c.parent===old&&c._start>=s._start&&c._start<s._end)c.parent=s.id;
   }
   for(const s of out.symbols){delete s._start;delete s._end}for(const c of [...out.calls,...out.imports])delete c._offset;
+  // Dense configuration trees keep every occurrence and parent, without repeating
+  // the full qualified path in all three symbol strings. Ordinary IDs stay stable.
+  if(['json','yaml','toml'].includes(input.language)&&!out.calls.length&&!out.imports.length&&
+     !Object.keys(out.blocked).length&&Buffer.byteLength(JSON.stringify(out))>8*1024*1024-64*1024){
+   const root=source.path+'::',byId=new Map(out.symbols.map((s,i)=>[s.id,{name:s.name,index:i}]));
+   const compact=[];
+   for(let i=0;i<out.symbols.length;i++){
+    const s=out.symbols[i],parent=byId.get(s.parent);let name=s.name;
+    if(s.parent!==root){
+     if(!parent||parent.index>=i||!name.startsWith(parent.name+'.'))return out;
+     name=name.slice(parent.name.length+1);
+    }
+    compact.push({...s,id:root+'#'+i.toString(36),name,parent:s.parent===root?root:root+'#'+parent.index.toString(36)});
+   }
+   out.symbols=compact;out.local_names=true;
+  }
   out.blocked=Object.fromEntries(Object.entries(out.blocked).filter(([,v])=>v).map(([k,v])=>[k,[...v].sort()]));return out;
  }finally{tree.delete()}
 }

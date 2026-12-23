@@ -157,6 +157,34 @@ type Query struct {
 	Warnings  []string         `json:"warnings,omitempty"`
 }
 
+// qualifiedSymbolNames expands only the query view; persisted compact trees stay small.
+func qualifiedSymbolNames(file File) File {
+	if !file.LocalNames {
+		return file
+	}
+	symbols := append([]Symbol(nil), file.Symbols...)
+	names := map[string]string{moduleID(file.Path): ""}
+	nameBytes := 0
+	for i, symbol := range symbols {
+		parent, found := names[symbol.Parent]
+		if !found {
+			return file
+		}
+		name := symbol.Name
+		if parent != "" {
+			name = parent + "." + name
+		}
+		nameBytes += len(name)
+		if nameBytes > maxJSONBytes {
+			return file
+		}
+		names[symbol.ID] = name
+		symbols[i].Name = name
+	}
+	file.Symbols, file.LocalNames = symbols, false
+	return file
+}
+
 func Select(index Index, state knowledge.State, query string, limit int) Query {
 	result := Query{Files: []File{}, Relations: []Relation{}, Knowledge: []knowledge.View{}, Warnings: index.Warnings}
 	query = strings.ToLower(strings.TrimSpace(query))
@@ -175,9 +203,14 @@ func Select(index Index, state knowledge.State, query string, limit int) Query {
 		}
 	}
 	for _, file := range index.Files {
+		localNames := file.LocalNames
+		file = qualifiedSymbolNames(file)
+		if file.LocalNames {
+			result.Warnings = append(result.Warnings, "Qualified-name expansion unavailable within8MiB; complete local names and parent links retained: "+file.Path)
+		}
 		match := query == "" || linked[file.Path] || strings.Contains(strings.ToLower(file.Path+" "+file.Module), query)
 		for _, symbol := range file.Symbols {
-			if strings.Contains(strings.ToLower(symbol.ID), query) {
+			if strings.Contains(strings.ToLower(symbol.ID), query) || (localNames && strings.Contains(strings.ToLower(symbol.Name), query)) {
 				match = true
 			}
 		}

@@ -12,9 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-	"time"
 
-	"github.com/cenkalti/backoff/v4"
 	doltembed "github.com/dolthub/driver/v2"
 )
 
@@ -61,10 +59,7 @@ func OpenSQL(ctx context.Context, dir, database, branch string) (*sql.DB, func()
 		return nil, nil, err
 	}
 
-	bo := backoff.NewExponentialBackOff()
-	bo.MaxElapsedTime = 0 // wait until ctx cancellation
-	bo.MaxInterval = 5 * time.Second
-	cfg.BackOff = bo
+	cfg.BackOff = openRetryBackoff(ctx)
 
 	connector, err := doltembed.NewConnector(cfg)
 	if err != nil {

@@ -330,6 +330,7 @@ var proxyCapabilityRegistry = []capabilityRow{
 	refusedPath("activity disable", "proxy.activity.unsupported", ProxyReasonDesign, ""),
 	refusedPath("activity list", "proxy.activity.unsupported", ProxyReasonDesign, ""),
 	refusedPath("activity status", "proxy.activity.unsupported", ProxyReasonDesign, ""),
+	refusedPath("activity flush", "proxy.activity.unsupported", ProxyReasonDesign, ""),
 	refusedPath("codex-activity", "proxy.activity.unsupported", ProxyReasonDesign, ""),
 
 	// --- multi-repo routing -------------------------------------------------

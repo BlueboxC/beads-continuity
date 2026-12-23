@@ -10,6 +10,8 @@ Private packages, templates, services and adapters. Storage has its own contract
 
 ## Local Contracts
 
+- Optional source relocation uses workspacesource without moving or opening the local Beads database. Source bytes and durable workspace identity remain separate; reject invalid mappings rather than falling back to stale local files.
+
 Root DOX.md and the parent chain remain binding.
 
 - Dolt server process probes distinguish failed inspection from a confirmed non-Dolt process. Preserve a live pid/port when `ps` fails; Unix EPERM means alive but is not workspace ownership proof. Stop refuses unverifiable or recycled PIDs unless a retained launch handle matches the workspace, PID and port; stop/reap that exact child and preserve state on failure. Adopted processes never acquire this exception.
@@ -115,3 +117,5 @@ Use the affected existing checks selected in engdocs/TESTING.md; verify indexed 
 - [memoryquery/DOX.md](memoryquery/DOX.md) — Preview3: bounded typed Memory relationship traversal.
 - [typecatalog/DOX.md](typecatalog/DOX.md) — Preview3: fixed Type-family descriptors and selection.
 - [typeconstraints/DOX.md](typeconstraints/DOX.md) — Preview3: pure validation of selected Type/Link outcomes.
+
+- [workspacesource/DOX.md](workspacesource/DOX.md) — Explicit relocated source roots with preserved local database identity.

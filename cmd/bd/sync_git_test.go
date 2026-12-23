@@ -299,7 +299,7 @@ func TestGitRemoteHasDoltDataRefStatusRootCancellation(t *testing.T) {
 	}{
 		{"already canceled", false, true, context.Canceled},
 		{"canceled with descendant pipes", false, false, context.Canceled},
-		{"deadline with descendant pipes", true, false, context.DeadlineExceeded},
+		{"deadline during process startup", true, false, context.DeadlineExceeded},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			snapshotRootContext(t)
@@ -307,6 +307,9 @@ func TestGitRemoteHasDoltDataRefStatusRootCancellation(t *testing.T) {
 			pidPath := filepath.Join(dir, "child.pid")
 			started := filepath.Join(dir, "started")
 			script := `#!/bin/sh
+if [ "$PROBE_DELAY_STARTUP" = 1 ]; then
+ /bin/sleep 1
+fi
 /bin/sleep 6 &
 printf '%s\n' "$!" > "$PROBE_CHILD_PID"
 printf '0123456789012345678901234567890123456789\trefs/dolt/data\n'
@@ -319,6 +322,10 @@ wait
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 			t.Setenv("PROBE_CHILD_PID", pidPath)
 			t.Setenv("PROBE_STARTED", started)
+			t.Setenv("PROBE_DELAY_STARTUP", "")
+			if tc.deadline {
+				t.Setenv("PROBE_DELAY_STARTUP", "1")
+			}
 			t.Cleanup(func() {
 				data, err := os.ReadFile(pidPath)
 				if err == nil {
@@ -366,7 +373,9 @@ wait
 			if hasData || !errors.Is(err, tc.want) {
 				t.Fatalf("probe=(%v,%v), want UNKNOWN/%v", hasData, err, tc.want)
 			}
-			if !tc.preCanceled {
+			// A deadline may expire before exec starts the descendant. The
+			// cancellation case synchronizes on readiness and owns that check.
+			if !tc.preCanceled && !tc.deadline {
 				if _, err := os.Stat(pidPath); err != nil {
 					t.Fatalf("descendant fixture did not start: %v", err)
 				}

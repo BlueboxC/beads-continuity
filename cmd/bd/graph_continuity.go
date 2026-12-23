@@ -7,12 +7,20 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/steveyegge/beads/internal/activity"
+	"github.com/steveyegge/beads/internal/beads"
 	"github.com/steveyegge/beads/internal/codeindex"
 	"github.com/steveyegge/beads/internal/storage/contextinfo"
 	"github.com/steveyegge/beads/internal/storage/domain"
 	"github.com/steveyegge/beads/internal/storage/graphstore"
 	"github.com/steveyegge/beads/memoryops"
 )
+
+func continuityBeadsDir() string {
+	if graphPreviewActive {
+		return graphPreviewDir
+	}
+	return beads.FindBeadsDir()
+}
 
 func graphContinuityCommand(cmd *cobra.Command) bool {
 	if cmd == primeCmd || cmd == codexHookCmd || cmd == codexActivityCmd {

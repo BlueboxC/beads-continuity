@@ -11,7 +11,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/steveyegge/beads/internal/beads"
 	"github.com/steveyegge/beads/internal/codeindex"
 	"github.com/steveyegge/beads/internal/knowledge"
 	"github.com/steveyegge/beads/internal/ui"
@@ -24,7 +23,7 @@ func openKnowledge() (memoryops.Memories, *knowledge.Reader, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	beadsDir := beads.FindBeadsDir()
+	beadsDir := continuityBeadsDir()
 	if beadsDir == "" {
 		return nil, nil, ErrNoBeadsDatabase
 	}
@@ -242,7 +241,7 @@ func knowledgeForPrime(plane map[string]string) (map[string]string, string) {
 		return plain, ""
 	}
 	state := knowledge.Decode(plane)
-	beadsDir := beads.FindBeadsDir()
+	beadsDir := continuityBeadsDir()
 	if beadsDir == "" {
 		return plain, "\nProject knowledge unavailable: workspace root unresolved.\n"
 	}

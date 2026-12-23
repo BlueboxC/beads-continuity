@@ -35,7 +35,7 @@ type LearningPacket struct {
 }
 
 func (r *Reader) workspaceDigest() (string, error) {
-	root, err := filepath.EvalSymlinks(r.root.Name())
+	root, err := filepath.EvalSymlinks(r.workspaceRoot)
 	if err != nil {
 		return "", err
 	}

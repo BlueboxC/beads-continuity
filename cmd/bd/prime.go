@@ -154,7 +154,7 @@ Memory injection caps:
 			return nil
 		}
 
-		beadsDir := beads.FindBeadsDir()
+		beadsDir := continuityBeadsDir()
 		if beadsDir == "" {
 			// Silent exit with success enables cross-platform hook integration.
 			// Under --hook-json still emit a valid empty envelope.

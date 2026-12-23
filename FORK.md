@@ -664,3 +664,18 @@ The pinned Dolt dependency `1ee4833f55b357dbac1fd83f1361ae8ee778268c` validates 
 ### Bounded MySQL handshake parsing
 
 The network driver retains official go-sql-driver/mysql v1.10.0 under third_party/mysql with the original MPL-2.0 license and attribution. A minimal correction checks the version terminator and mandatory greeting lengths before slicing, returning ErrMalformPkt instead of panicking. The same correction was reproduced and tested against official v1.10.0 and v1.10.1, including database/sql PingContext, truncated prefixes, short/full packets and MariaDB flags. The root and both standalone example modules explicitly select the local source because Go replacements are not transitive. The driver correction left its Dolt, analyzer, schema and graph-generation pins in place. Server-dependent skips and the excluded outbound timeout test are not real-server qualification.
+
+## Reciprocal authority for mapped Preview3 sources
+
+Keep the source view and the database authority separate. A regular source
+redirect can select an existing physical Graph Preview workspace only when
+its private forward mapping selects that same source. Recheck the selection
+with the local gate held. Context recovery and direct or buffered activity
+use the selected database and retain source-relative paths. Ordinary workspace
+discovery and the existing hook configuration continue to use their current
+routes.
+
+This branch also carries the tested continuity prerequisites for mapped source
+reads, local activity journaling and the bounded embedded-open path. Local
+qualification uses the maintained engine overlay. The dependency pins and
+all earlier upstream credits remain in place.

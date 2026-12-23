@@ -10,6 +10,8 @@ Commands, flags, help, output and CLI fixtures.
 
 ## Local Contracts
 
+- A mapped Graph Preview source selects its physical local authority only through the reciprocal workspacesource binding. Recheck that selection under the existing workspace gate. Knowledge, prime and activity use the admitted local state. Direct and buffered activity report paths relative to the admitted tree where the event occurred.
+
 - Code and maintenance use the current-index continuity profile; knowledge reads fetch only cited/requested activity origins, and learning preparation streams bounded session observations with full counts. General memory enumeration and explicit prune retain their existing bounds and semantics. Preserve raw origin hashes, snapshot guards, saved selections and all retained generations.
 
 Root DOX.md and the parent chain remain binding.
@@ -52,6 +54,8 @@ Root DOX.md and the parent chain remain binding.
 - `knowledge prepare <sources> --session/--activity-event` returns an ephemeral readonly packet: latest 16 selected events with visible omissions, explicit current source/DOX text (64 KiB total, 16 KiB per file, tails reported), existing topic IDs and bounded recovery context. Its editable draft pins the workspace and exact origins/hashes; propose revalidates them and refuses a new draft for an established topic. Codex supplies semantic content, candidates stay pending and hooks/HTTP routes never submit them.
 - `knowledge propose --activity-event <id>` explicitly pins up to 16 events from the selected workspace, preserving immutable IDs and observed session/turn provenance. Missing, corrupt or changed origins withhold new acceptance without replacing prior accepted assertions; events alone do not supply source/DOX hashes or verified scope.
 - `graph --project` includes a bounded activity snapshot for the native Historial tab through the existing readonly query; no second database, transcript import, model or write API.
+- Proxied `activity flush` follows the activity family's typed design refusal before provider creation; buffered publication stays local to the initialized embedded workspace.
+
 - `activity` keeps opt-in observed Codex operations and reported turn/session endings under @activity/ in the existing embedded memory plane. `codex-activity` handles PostToolUse, Stop and SessionEnd independently of the four context hooks. No initialization, raw tool payload/transcript storage, task changes, assertion promotion, remote sync or project execution. Configuration writes honor readonly; capture becomes a no-op under readonly or disabled/missing settings. Bounded recovery quotes up to three reported handoffs as untrusted data.
 
 - code impact is readonly and reports conservative inverse file dependencies, witness paths, candidate tests and established learning/issue references. code relink emits review drafts without updating assertions. code prune defaults to a readonly plan; --apply enforces readonly guards, embedded mode and the optional atomic memory capability. Never enable cleanup from hooks/watchers; retain full Dolt history and refuse mixed older writers.
@@ -123,7 +127,11 @@ Root DOX.md and the parent chain remain binding.
 
 - Generated Git hook shims keep Perl as a supervising parent, bound TERM-resistant children with KILL and reap them. GNU timeout and existing exit-status policy remain supported.
 
-- Native Codex activity validates settings, retry identity and event persistence within one existing memory transaction/engine acquisition. Preserve project enablement, original events, normal hook trust, budgets and refusal paths; Graph Preview retains its existing route. This reduces contention without disabling capture or adding a queue/service.
+- Native Codex activity validates settings, retry identity and event persistence within one existing memory transaction/engine acquisition. Preserve project enablement, original events, normal hook trust, budgets and refusal paths. This reduces contention without disabling capture or adding a queue/service.
+- Embedded Graph Preview Codex capture reuses the same existing engine from admission through guarded append and close. Opt-in and retry identity are checked inside the append transaction. Keep normal hook trust and the existing deadlines.
+- For embedded Graph Preview capture, the connector checks short-lived lock availability at shorter intervals until the existing deadline. Keep ordinary activity commands and native capture on their regular open policy.
+- A PostToolUse notification with an existing physical working directory outside the selected workspace is ignored before checking activity settings or opening Dolt. An internal tool notification with malformed metadata still reports the error. Stop and SessionEnd retain their workspace validation.
+- Embedded Graph Preview on macOS and Linux can explicitly use `bd activity enable --buffer`. Hook processes sync private redacted envelopes to `.beads/activity-pending` before competing for the Dolt writer. One drainer commits at most 64 events per transaction. PostToolUse gives Dolt up to six seconds to open within the existing hook budget. Stop and `bd activity flush` attempt to finish pending writes within 25 seconds. `bd activity status` reports pending events separately from journal totals. Disable requires an empty pending queue. Before moving a database or downgrading the CLI, flush and verify zero pending, then disable buffering through the current client. An opt-in mismatch blocks publication and retains the private queue for explicit operator recovery. Native and unbuffered workspaces retain their existing hook paths.
 
 - A formula step declared `type=gate` with a Gate block is preparation for its companion exit gate: the task blocks the companion, and downstream references wait for both. Ordinary Gate blocks remain entry gates. Preserve typed await fields and human-resolution policy; do not rewrite stored formulas or edges implicitly.
 
@@ -177,6 +185,8 @@ Root DOX.md and the parent chain remain binding.
 - Managed generated SQL-server configs record the chosen listener port. On a confirmed collision, only that recorded unchanged port or a byte-identical legacy generated config may relocate through a runtime-only copy; operator config bytes remain unchanged.
 
 ## Work Guidance
+
+- Advisory probe tests keep the real caller deadline independent of process startup. Synchronize fixture readiness only when asserting that a descendant is already running.
 - Routed create adopts a sole metadata-less native database, retaining its prefix and project identity. Refuse ambiguous databases, dirty working sets under committing policy, non-embedded target settings and graph formats before writing selectors. Personal migration shares the guarded adoption; dry-run checks target admission without initialization.
 - A routed/planning target holding only a nonempty regular `issues.jsonl` refuses before initialization and names explicit `bd init --from-jsonl` recovery. Preserve bytes and permissions; empty exports, recognized local workspaces and followed redirects retain existing admission. An unreadable export refuses inspection rather than being treated as absent.
 
@@ -196,6 +206,8 @@ Memory diagnostics expose literal key-prefix inclusion/exclusion without changin
 - Implicit workspace discovery skips standalone user-global account-home storage, while explicit selection and a home that is a Git root remain supported. A selected non-Git workspace does not borrow the caller's Git root.
 
 ## Verification
+
+- Source-root activity filtering fixtures cover relocated, nested, foreign and invalid/unmapped working directories before any database open.
 
 - Configured external-capability tests use a disposable real provider: open, missing and moved providers stay unresolved; only closed `provides:` releases the exact capability, including embedded colons. Export labels alone do not release it.
 

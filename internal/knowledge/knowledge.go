@@ -18,6 +18,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/steveyegge/beads/internal/workspacesource"
 	"github.com/steveyegge/beads/memoryops"
 )
 
@@ -181,15 +182,21 @@ func Validate(record Record) error {
 }
 
 // Reader confines file reads to the initialized workspace, including symlinks.
-type Reader struct{ root *os.Root }
+type Reader struct {
+	root          *os.Root
+	workspaceRoot string
+}
 
 func Open(root string) (*Reader, error) {
-	fileRoot, err := os.OpenRoot(root)
+	fileRoot, err := workspacesource.Open(root)
 	if err != nil {
 		return nil, err
 	}
-	return &Reader{root: fileRoot}, nil
+	return &Reader{root: fileRoot, workspaceRoot: root}, nil
 }
+
+// OpenSourceRoot duplicates the admitted source directory without reopening its path.
+func (r *Reader) OpenSourceRoot() (*os.Root, error) { return r.root.OpenRoot(".") }
 
 func (r *Reader) Close() error { return r.root.Close() }
 

@@ -16,7 +16,8 @@ func TestParserOutputLimitPreservesFiles(t *testing.T) {
 		parse                              func([]parserInput) (parserOutput, error)
 		size                               func(File) int
 	}{
-		{name: "json", extension: "json", executable: "node", small: `{"ok":1}`, oversized: 32000, medium: 19000,
+		// Still exceeds the wire budget after dense configuration identity compaction.
+		{name: "json", extension: "json", executable: "node", small: `{"ok":1}`, oversized: 50000, medium: 19000,
 			content: func(count int) string {
 				var out strings.Builder
 				out.WriteByte('{')

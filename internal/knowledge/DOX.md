@@ -10,6 +10,8 @@ Document catalogs, supervised proposal/review ledger, assertion validation, work
 
 ## Local Contracts
 
+- An optional private `.beads/source-root.json` is admitted by workspacesource. Read source/DOX bytes through its pinned directory handle; retain the original local workspace for learning identity. Opening sources never initializes or opens database storage.
+
 - Use memoryops; do not add another database, schema, daemon or model call.
 - Catalogs contain source hashes and headings. Explicit opt-in maintenance can rebuild only that catalog; retain missing saved roots for later return, compare complete scans before publication and skip unchanged writes. Catalogs over 60 KiB use UTF-8 parts (at most 60 KiB each) addressed by SHA-256 plus one final version-2 manifest, with an 8 MiB total bound; incomplete/corrupt generations withhold the whole catalog and refuse implicit refresh/maintenance. Read version-1 catalogs unchanged. Retain old parts for concurrent readers and rollback; restoring the previous catalog value is required before downgrading a fragmented workspace. Directory roots discover only bounded Markdown/text selections; explicit symlink roots are refused. Assertions are explicitly reviewed records, never inferred from task closure or document contents.
 - Bind source content and applicable ancestor DOX files during explicit record writes. Refresh only reports validity; it never renews evidence hashes. Hashes, DOX ancestry and read errors are reused only within one Refresh call; each later call reads sources again.

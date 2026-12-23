@@ -11,10 +11,11 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/steveyegge/beads/internal/activity"
-	"github.com/steveyegge/beads/internal/beads"
 	"github.com/steveyegge/beads/internal/configfile"
 	"github.com/steveyegge/beads/internal/storage/dolt"
+	"github.com/steveyegge/beads/internal/storage/embeddeddolt"
 	"github.com/steveyegge/beads/internal/storage/graphstore"
+	"github.com/steveyegge/beads/internal/workspacesource"
 	"github.com/steveyegge/beads/memoryops"
 )
 
@@ -28,32 +29,17 @@ func init() {
 		enabled := name == "enable"
 		cmd := &cobra.Command{Use: name, Short: "Set project-local automatic capture; does not trust hooks", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			CheckReadonly("activity configuration")
-			_, m, closeStore, err := openActivity(rootCtx, true)
-			if err != nil {
-				return err
-			}
-			defer func() { _ = closeStore(false) }()
-			raw, _ := json.Marshal(activity.Settings{Version: 1, Enabled: enabled})
-			prior, err := m.Recall(rootCtx, memoryops.RecallRequest{Key: activity.SettingsKey})
-			if err != nil {
-				return err
-			}
-			changed := prior.Value != string(raw)
-			if changed {
-				if _, err = m.Remember(rootCtx, memoryops.RememberRequest{Key: activity.SettingsKey, Content: string(raw)}); err != nil {
-					return err
-				}
-			}
-			if err = closeStore(changed); err != nil {
-				return err
-			}
-			return outputJSON(activity.Settings{Version: 1, Enabled: enabled})
+			buffer, _ := cmd.Flags().GetBool("buffer")
+			return configureActivity(rootCtx, enabled, buffer)
 		}}
+		if enabled {
+			cmd.Flags().Bool("buffer", false, "Enable durable bounded buffering for embedded Graph Preview hooks")
+		}
 		activityCmd.AddCommand(cmd)
 	}
 	for _, name := range []string{"list", "status"} {
 		cmd := &cobra.Command{Use: name, Short: "Read captured operations and reported summaries", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-			_, m, closeStore, err := openActivity(rootCtx, false)
+			_, m, closeStore, err := openActivity(rootCtx, activityRead)
 			if err != nil {
 				return err
 			}
@@ -71,6 +57,16 @@ func init() {
 				if err != nil {
 					return err
 				}
+				if name == "status" {
+					count, err := readActivityPendingCount()
+					if err != nil {
+						return err
+					}
+					return outputJSON(struct {
+						activity.View
+						Pending int `json:"pending"`
+					}{observed, count})
+				}
 				return outputJSON(observed)
 			}
 			plane, err := m.List(rootCtx, memoryops.ListRequest{KeyPrefix: activity.Prefix})
@@ -84,18 +80,31 @@ func init() {
 		cmd.Flags().Int("limit", 100, "Maximum latest returned events, 1-1000")
 		activityCmd.AddCommand(cmd)
 	}
+	activityCmd.AddCommand(&cobra.Command{Use: "flush", Short: "Commit buffered Graph Preview observations to Dolt", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		CheckReadonly("activity flush")
+		return flushActivityPending(cmd.Context())
+	}})
 	rootCmd.AddCommand(activityCmd, codexActivityCmd)
 }
 
+type activityOpenMode uint8
+
+const (
+	activityRead activityOpenMode = iota
+	activityWrite
+	activityHook
+)
+
 // openActivity is existing-only and embedded-only, like maintain. No housekeeping or route fallback.
-func openActivity(ctx context.Context, write bool) (string, memoryops.Memories, func(bool) error, error) {
+func openActivity(ctx context.Context, access activityOpenMode) (string, memoryops.Memories, func(bool) error, error) {
 	if dbPath != "" || databaseFlag != "" || globalFlag {
 		return "", nil, nil, errors.New("activity selects one discovered workspace; database/global overrides refused")
 	}
+	write := access == activityWrite
 	if write && readonlyMode {
 		return "", nil, nil, errors.New("activity capture is disabled by readonly mode")
 	}
-	dir := beads.FindBeadsDir()
+	dir := continuityBeadsDir()
 	if dir == "" {
 		return "", nil, nil, errors.New("activity requires an initialized workspace")
 	}
@@ -111,18 +120,11 @@ func openActivity(ctx context.Context, write bool) (string, memoryops.Memories, 
 		return "", nil, nil, err
 	}
 	if mode == "link" {
-		marker, err := os.ReadFile(filepath.Join(dir, graphPreviewMarker)) // #nosec G304 -- fixed sentinel in the selected workspace
-		if err != nil || !cfg.GraphReady || cfg.GraphSchemaVersion != graphstore.SchemaVersion || !graphPreviewGenerationSupported(marker) {
-			return "", nil, nil, errors.New("activity requires a ready compatible Graph Preview workspace")
+		if err := validateActivityGraphWorkspace(dir, cfg, write); err != nil {
+			return "", nil, nil, err
 		}
-		physical, err := filepath.EvalSymlinks(dir)
-		if err != nil || physical != cfg.GraphWorkspace {
-			return "", nil, nil, errors.New("activity graph workspace binding differs")
-		}
-		if write && graphPreviewActive {
-			if err := graphPreviewWritePolicy(); err != nil {
-				return "", nil, nil, err
-			}
+		if access == activityHook {
+			ctx = embeddeddolt.WithActivityOpenRetry(ctx)
 		}
 		st, err := graphstore.OpenExisting(ctx, graphOptionsFor(dir, cfg))
 		if err != nil {
@@ -166,6 +168,151 @@ func openActivity(ctx context.Context, write bool) (string, memoryops.Memories, 
 	return filepath.Dir(dir), m, closeStore, nil
 }
 
+func validateActivityGraphWorkspace(dir string, cfg *configfile.Config, write bool) error {
+	marker, err := os.ReadFile(filepath.Join(dir, graphPreviewMarker)) // #nosec G304 -- fixed sentinel in the selected workspace
+	if err != nil || !cfg.GraphReady || cfg.GraphSchemaVersion != graphstore.SchemaVersion || !graphPreviewGenerationSupported(marker) {
+		return errors.New("activity requires a ready compatible Graph Preview workspace")
+	}
+	physical, err := filepath.EvalSymlinks(dir)
+	if err != nil || physical != cfg.GraphWorkspace {
+		return errors.New("activity graph workspace binding differs")
+	}
+	if graphPreviewActive && graphPreviewConfig != nil && activityGraphBinding(cfg) != activityGraphBinding(graphPreviewConfig) {
+		return errors.New("activity graph authority changed during admission")
+	}
+	if write && graphPreviewActive {
+		return graphPreviewWritePolicy()
+	}
+	return nil
+}
+
+func configureActivity(ctx context.Context, enabled, buffer bool) error {
+	pending, err := openActivityPending(buffer)
+	if err != nil {
+		return err
+	}
+	if pending != nil {
+		defer pending.Close()
+		leader, err := pending.DrainLock(ctx, true)
+		if err != nil {
+			return err
+		}
+		defer leader.Close()
+	}
+	_, m, closeStore, err := openActivity(ctx, activityWrite)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = closeStore(false) }()
+	prior, err := m.Recall(ctx, memoryops.RecallRequest{Key: activity.SettingsKey})
+	if err != nil {
+		return err
+	}
+	if pending != nil {
+		buffer, err = prepareActivitySetting(ctx, pending, prior.Value, enabled, buffer)
+		if err != nil {
+			return err
+		}
+	}
+	setting := activity.Settings{Version: 1, Enabled: enabled, Buffered: buffer}
+	raw, _ := json.Marshal(setting)
+	changed := prior.Value != string(raw)
+	if changed {
+		if _, err := m.Remember(ctx, memoryops.RememberRequest{Key: activity.SettingsKey, Content: string(raw)}); err != nil {
+			return err
+		}
+	}
+	if err = closeStore(changed); err != nil {
+		return err
+	}
+	if buffer {
+		guard, err := pending.QueueLock(ctx)
+		if err != nil {
+			return err
+		}
+		defer guard.Close()
+		if err := pending.SetEnabled(true); err != nil {
+			return err
+		}
+	}
+	return outputJSON(setting)
+}
+
+func prepareActivitySetting(ctx context.Context, pending *activity.Pending, prior string, enabled, buffer bool) (bool, error) {
+	guard, err := pending.QueueLock(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer guard.Close()
+	count, err := pending.Count()
+	if err != nil {
+		return false, err
+	}
+	if !enabled {
+		if count != 0 {
+			return false, errors.New("flush pending activity before disabling capture")
+		}
+		return false, pending.SetEnabled(false)
+	}
+	localOptIn, err := pending.Enabled()
+	if err != nil {
+		return false, err
+	}
+	if count != 0 && !activity.BufferEnabled(prior) {
+		return false, activity.ErrBufferDisabled
+	}
+	return buffer || localOptIn && activity.BufferEnabled(prior), nil
+}
+
+func activityOutsideWorkspace(root, cwd string) bool {
+	if !filepath.IsAbs(cwd) {
+		return false
+	}
+	physicalRoot, rootErr := filepath.EvalSymlinks(root)
+	physicalCWD, cwdErr := filepath.EvalSymlinks(cwd)
+	if rootErr != nil || cwdErr != nil {
+		return false
+	}
+	relative, err := filepath.Rel(physicalRoot, physicalCWD)
+	if err != nil || filepath.IsLocal(relative) {
+		return false
+	}
+	sources, err := workspacesource.Open(root)
+	if err != nil {
+		return true
+	}
+	defer func() { _ = sources.Close() }()
+	physicalSources, err := filepath.EvalSymlinks(sources.Name())
+	if err != nil {
+		return true
+	}
+	relative, err = filepath.Rel(physicalSources, physicalCWD)
+	return err != nil || !filepath.IsLocal(relative)
+}
+
+// Keep journal paths relative to the tree where the event was observed. The
+// selected database and pending queue still belong to the local workspace.
+func activityRecordPaths(root, cwd string, mapped bool) (string, string, error) {
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", "", err
+	}
+	cwd, err = filepath.EvalSymlinks(cwd)
+	if err != nil {
+		return "", "", err
+	}
+	relative, err := filepath.Rel(root, cwd)
+	if err != nil || !mapped || filepath.IsLocal(relative) {
+		return root, cwd, err
+	}
+	sources, err := workspacesource.Open(root)
+	if err != nil {
+		return "", "", err
+	}
+	defer func() { _ = sources.Close() }()
+	return sources.Name(), cwd, nil
+}
+
 func runCodexActivity(ctx context.Context, event string, stdin io.Reader, stdout io.Writer) error {
 	// Never block the originating tool or continue a completed turn.
 	reply := func(message string) error {
@@ -175,7 +322,8 @@ func runCodexActivity(ctx context.Context, event string, stdin io.Reader, stdout
 		}
 		return json.NewEncoder(stdout).Encode(value)
 	}
-	if beads.FindBeadsDir() == "" || readonlyMode {
+	beadsDir := continuityBeadsDir()
+	if beadsDir == "" || readonlyMode {
 		return reply("")
 	}
 	budget := 25 * time.Second
@@ -193,28 +341,41 @@ func runCodexActivity(ctx context.Context, event string, stdin io.Reader, stdout
 		return reply("Beads activity event mismatch; capture withheld.")
 	}
 	input.Event = event
-	// Native capture keeps all settings/idempotency/write/commit reads in one
-	// existing engine lifetime; Graph Preview retains its own transaction route.
+	// Codex can report a tool's working directory outside the chat's
+	// workspace. Ignore those normal cross-directory notifications before
+	// touching settings or opening the selected project's database.
+	if event == "PostToolUse" && activityOutsideWorkspace(filepath.Dir(beadsDir), input.CWD) {
+		return reply("")
+	}
+	// Native capture keeps its existing lifecycle. Optional pending storage
+	// applies only to admitted embedded Graph Preview workspaces.
 	if handled, message := captureNativeActivity(ctx, input); handled {
 		return reply(message)
 	}
-	root, m, closeStore, err := openActivity(ctx, false)
+	if handled, message := capturePendingActivity(ctx, input); handled {
+		return reply(message)
+	}
+	root, m, closeStore, err := openActivity(ctx, activityHook)
 	if err != nil {
 		return reply("Beads activity workspace unavailable; no capture or initialization performed.")
 	}
+	_, graph := m.(*graphstore.ContinuityMemories)
+	if graph {
+		defer func() { _ = closeStore(false) }()
+	}
 	settings, err := m.Recall(ctx, memoryops.RecallRequest{Key: activity.SettingsKey})
-	_ = closeStore(false)
+	if !graph {
+		_ = closeStore(false)
+	}
 	if err != nil {
 		return reply("Beads activity settings unavailable; capture withheld.")
 	}
-	var cfg activity.Settings
-	if !settings.Found || json.Unmarshal([]byte(settings.Value), &cfg) != nil || cfg.Version != 1 || !cfg.Enabled {
+	if !settings.Found || !activity.CaptureEnabled(settings.Value) {
 		return reply("")
 	}
 	// Beads discovery uses a physical directory; hook cwd can use /var or another symlink alias.
-	physicalRoot, rootErr := filepath.EvalSymlinks(root)
-	physicalCWD, cwdErr := filepath.EvalSymlinks(input.CWD)
-	if rootErr != nil || cwdErr != nil {
+	physicalRoot, physicalCWD, err := activityRecordPaths(root, input.CWD, graph)
+	if err != nil {
 		return reply("Beads activity workspace identity unavailable; capture withheld.")
 	}
 	input.CWD = physicalCWD
@@ -222,15 +383,21 @@ func runCodexActivity(ctx context.Context, event string, stdin io.Reader, stdout
 	if err != nil {
 		return reply("Beads activity metadata is incomplete or outside this workspace; capture withheld.")
 	}
-	_, m, closeStore, err = openActivity(ctx, true)
-	if err != nil {
-		return reply("Beads activity write unavailable; existing project knowledge is unchanged.")
-	}
-	defer func() { _ = closeStore(false) }()
-	// An explicit disable observed after the writable open also withholds the event.
-	settings, err = m.Recall(ctx, memoryops.RecallRequest{Key: activity.SettingsKey})
-	if err != nil || !settings.Found || json.Unmarshal([]byte(settings.Value), &cfg) != nil || cfg.Version != 1 || !cfg.Enabled {
-		return reply("")
+	if graph {
+		if graphPreviewActive && graphPreviewWritePolicy() != nil {
+			return reply("Beads activity write unavailable; existing project knowledge is unchanged.")
+		}
+	} else {
+		_, m, closeStore, err = openActivity(ctx, activityWrite)
+		if err != nil {
+			return reply("Beads activity write unavailable; existing project knowledge is unchanged.")
+		}
+		defer func() { _ = closeStore(false) }()
+		// An explicit disable observed after the writable open also withholds the event.
+		settings, err = m.Recall(ctx, memoryops.RecallRequest{Key: activity.SettingsKey})
+		if err != nil || !settings.Found || !activity.CaptureEnabled(settings.Value) {
+			return reply("")
+		}
 	}
 	changed, err := activity.Save(ctx, m, record)
 	if err != nil {
@@ -243,7 +410,7 @@ func runCodexActivity(ctx context.Context, event string, stdin io.Reader, stdout
 }
 
 func captureNativeActivity(ctx context.Context, input activity.Input) (bool, string) {
-	dir := beads.FindBeadsDir()
+	dir := continuityBeadsDir()
 	cfg, err := configfile.Load(dir)
 	if err != nil || cfg == nil || cfg.GetBackend() != configfile.BackendDolt || cfg.IsDoltServerMode() || cfg.IsDoltProxiedServerMode() {
 		return false, ""

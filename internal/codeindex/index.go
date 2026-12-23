@@ -87,6 +87,7 @@ type File struct {
 	Imports    []Import            `json:"imports"`
 	Calls      []Call              `json:"calls"`
 	Blocked    map[string][]string `json:"blocked"`
+	LocalNames bool                `json:"local_names,omitempty"`
 	ParseError string              `json:"parse_error,omitempty"`
 	Validity   string              `json:"validity,omitempty"`
 }
@@ -387,13 +388,13 @@ type Reader struct {
 }
 
 func Open(path string) (*Reader, error) {
-	root, err := os.OpenRoot(path)
+	sources, err := knowledge.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	sources, err := knowledge.Open(path)
+	root, err := sources.OpenSourceRoot()
 	if err != nil {
-		_ = root.Close()
+		_ = sources.Close()
 		return nil, err
 	}
 	return &Reader{root: root, sources: sources}, nil
@@ -682,6 +683,7 @@ func (r *Reader) ScanWithOptions(ctx context.Context, roots, exclusions []string
 		if found && prior.SHA256 == file.SHA256 && priorParser == parserHash(language) && !options.Rebuild {
 			file.Symbols, file.Imports, file.Calls, file.Blocked, file.ParseError = prior.Symbols, prior.Imports, prior.Calls, prior.Blocked, prior.ParseError
 			file.Package, file.Exports = prior.Package, prior.Exports
+			file.LocalNames = prior.LocalNames
 			result.Changes.Reused++
 		} else {
 			inputs[language] = append(inputs[language], parserInput{Path: path, Content: string(data)})
@@ -734,6 +736,7 @@ func (r *Reader) ScanWithOptions(ctx context.Context, roots, exclusions []string
 				ast := parsed.Files[i]
 				file.Symbols, file.Imports, file.Calls, file.Blocked, file.ParseError = ast.Symbols, ast.Imports, ast.Calls, ast.Blocked, ast.ParseError
 				file.Package, file.Exports = ast.Package, ast.Exports
+				file.LocalNames = ast.LocalNames
 			}
 			result.Changes.Parsed += len(batch)
 		}

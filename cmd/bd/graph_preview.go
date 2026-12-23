@@ -29,6 +29,7 @@ import (
 	"github.com/steveyegge/beads/internal/migration"
 	"github.com/steveyegge/beads/internal/storage"
 	"github.com/steveyegge/beads/internal/storage/graphstore"
+	"github.com/steveyegge/beads/internal/workspacesource"
 	publicops "github.com/steveyegge/beads/issueops"
 )
 
@@ -123,7 +124,15 @@ func graphCandidateDir(cmd *cobra.Command) (string, error) {
 	}
 	for d := cwd; ; d = filepath.Dir(d) {
 		candidate := filepath.Join(d, ".beads")
-		if _, err := os.Lstat(candidate); err == nil {
+		if info, err := os.Lstat(candidate); err == nil {
+			if info.IsDir() {
+				if _, err := os.Lstat(filepath.Join(candidate, graphPreviewMarker)); os.IsNotExist(err) {
+					local, err := workspacesource.RelocatedBeadsDir(d, graphPreviewMarker)
+					if err != nil || local != "" {
+						return local, err
+					}
+				}
+			}
 			return candidate, nil
 		} else if !os.IsNotExist(err) {
 			return "", err

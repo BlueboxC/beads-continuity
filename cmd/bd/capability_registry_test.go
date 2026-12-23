@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -279,7 +280,7 @@ func TestProxyCapabilityRegistryReasonsAreAssignedIndividually(t *testing.T) {
 		// Derived maintenance has no atomic concurrent publication contract on a shared SQL store.
 		"maintain": true, "maintain once": true, "maintain watch": true,
 		// Activity explicitly commits only to an initialized embedded local workspace, never a remote/shared store.
-		"activity": true, "activity enable": true, "activity disable": true, "activity list": true, "activity status": true, "codex-activity": true,
+		"activity": true, "activity enable": true, "activity disable": true, "activity list": true, "activity status": true, "activity flush": true, "codex-activity": true,
 		"repo": true, "repo add": true, "repo remove": true, "repo list": true, "repo sync": true,
 		// `migrate hooks` is deliberately NOT here: it migrates git hook files
 		// and opens no store, so the surgery rationale the rest of this block
@@ -423,5 +424,41 @@ func TestProxiedStoreUnroutedIsTyped(t *testing.T) {
 	}
 	if typed.Reason != ProxyReasonUnimplemented {
 		t.Fatalf("store backstop reason = %q, want unimplemented", typed.Reason)
+	}
+}
+
+// A buffered flush is local embedded publication, including on an otherwise
+// owned managed-local proxy. Refuse it at the front door on every topology.
+func TestActivityFlushRefusedBeforeProvider(t *testing.T) {
+	t.Setenv("BD_JSON_ENVELOPE", "")
+	oldJSON := jsonOutput
+	jsonOutput = true
+	t.Cleanup(func() { jsonOutput = oldJSON })
+	cmd, _, err := rootCmd.Find([]string{"activity", "flush"})
+	if err != nil || commandRegistryPath(cmd) != "activity flush" {
+		t.Fatalf("find activity flush: %v", err)
+	}
+	for _, topology := range []ProxyTopology{ProxyTopologyUnknown, ProxyTopologyManagedLocal, ProxyTopologyExternalTCP, ProxyTopologyExternalUnix, ProxyTopologyTeamServer} {
+		t.Run(string(topology), func(t *testing.T) {
+			var gateErr error
+			out := captureStdout(t, func() error {
+				gateErr = validateProxyRegistryBeforeProvider(cmd, topology)
+				return nil
+			})
+			if code, ok := exitCodeFromError(gateErr); !ok || code != 1 {
+				t.Fatalf("proxy admitted local activity flush: %v", gateErr)
+			}
+			var refusal struct {
+				Code    string `json:"code"`
+				Reason  string `json:"reason"`
+				Mutates bool   `json:"mutates"`
+			}
+			if err := json.Unmarshal([]byte(out), &refusal); err != nil {
+				t.Fatal(err)
+			}
+			if refusal.Code != "proxy.activity.unsupported" || refusal.Reason != "design" || refusal.Mutates {
+				t.Fatalf("unexpected flush refusal: %+v", refusal)
+			}
+		})
 	}
 }

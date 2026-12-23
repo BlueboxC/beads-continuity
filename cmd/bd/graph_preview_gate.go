@@ -36,6 +36,10 @@ func gateGraphPreviewCommand(cmd *cobra.Command) {
 			return err
 		}
 		defer func() { err = errors.Join(err, handle.Release()) }()
+		selected, err := graphCandidateDir(cmd)
+		if err != nil || selected != graphPreviewDir {
+			return errors.New("Graph Preview workspace changed during admission; retry with the intended source")
+		}
 		cfg, err := configfile.LoadForDiscovery(graphPreviewDir)
 		if err != nil {
 			return err
