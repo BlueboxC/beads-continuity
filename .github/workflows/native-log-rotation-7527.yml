@@ -1,0 +1,164 @@
+name: Native Windows log rotation qualification
+on:
+  push:
+    branches: [codex/windows-log-rotation-7527-20261225]
+    paths: [.github/workflows/native-log-rotation-7527.yml]
+permissions:
+  contents: read
+
+jobs:
+  rotation:
+    name: Windows owned server log and custom append
+    runs-on: windows-latest
+    timeout-minutes: 18
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      GOMAXPROCS: '2'
+      GOGC: '50'
+      GOMEMLIMIT: 900MiB
+      BD_DISABLE_EVENT_FLUSH: '1'
+      BD_DISABLE_METRICS: '1'
+      DOLT_DISABLE_EVENT_FLUSH: '1'
+    steps:
+      - name: Checkout the published fork source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 8ff561399983434082a5fb11548123b4e975411b
+          path: source
+          persist-credentials: false
+      - name: Use the pinned Go compiler
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Verify native log rotation with Dolt
+        shell: pwsh
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $IsWindows -or (go env GOARCH).Trim() -ne 'amd64') { throw 'Windows amd64 required' }
+          $version = (go version).Trim()
+          if ($version -ne 'go version go1.27.4 windows/amd64') { throw "Unexpected Go version $version" }
+          $source = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $source -ne '8ff561399983434082a5fb11548123b4e975411b') { throw "Unexpected source revision $source" }
+          $root = Join-Path $env:RUNNER_TEMP "beads-log-7527-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $drive = [IO.Path]::GetPathRoot($root)
+          $freeBefore = ([IO.DriveInfo]::new($drive)).AvailableFreeSpace
+          $diskBudget = 8GB
+          $diskReserve = 20GB
+          if ($freeBefore -lt ($diskBudget + $diskReserve)) { throw "Insufficient disk space: $freeBefore" }
+          function Read-PagefileMiB {
+            $paging = Get-CimInstance Win32_PageFileUsage -ErrorAction Stop
+            if ($paging) { return [int64](($paging | Measure-Object CurrentUsage -Sum).Sum) }
+            return 0
+          }
+          $pagingBefore = Read-PagefileMiB
+          $peakPageGrowth = [int64]0
+          $peakOwnedRSS = [int64]0
+          New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
+          function Assert-Budget([int]$processId) {
+            $free = ([IO.DriveInfo]::new($drive)).AvailableFreeSpace
+            if ($free -lt $diskReserve -or ($freeBefore - $free) -gt $diskBudget) { throw "Disk reserve or budget crossed: $free" }
+            $growth = (Read-PagefileMiB) - $pagingBefore
+            $script:peakPageGrowth = [Math]::Max($script:peakPageGrowth, $growth)
+            if ($growth -gt 512) { throw "Pagefile growth exceeded 512 MiB: $growth" }
+            if ($processId -gt 0) {
+              $related = [Collections.Generic.HashSet[int]]::new()
+              $null = $related.Add($processId)
+              $all = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,WorkingSetSize -ErrorAction Stop)
+              do {
+                $known = $related.Count
+                foreach ($item in $all) {
+                  if ($related.Contains([int]$item.ParentProcessId)) { $null = $related.Add([int]$item.ProcessId) }
+                }
+              } while ($known -ne $related.Count)
+              $rss = ($all | Where-Object { $related.Contains([int]$_.ProcessId) } | Measure-Object WorkingSetSize -Sum).Sum
+              if ($rss -gt 3GB) { throw "Owned process tree crossed 3 GiB: $rss" }
+              $script:peakOwnedRSS = [Math]::Max($script:peakOwnedRSS, [int64]$rss)
+            }
+          }
+          function Invoke-SelectedTests([string]$label, [string]$package, [string]$pattern, [string[]]$expected) {
+            $info = [Diagnostics.ProcessStartInfo]::new()
+            $info.FileName = (Get-Command go).Source
+            $info.WorkingDirectory = (Get-Location).Path
+            $info.UseShellExecute = $false
+            $info.RedirectStandardOutput = $true
+            $info.RedirectStandardError = $true
+            foreach ($arg in @('test','-mod=readonly','-tags=gms_pure_go','-p=1','-count=1','-timeout=5m','-json','-run',$pattern,$package)) {
+              $info.ArgumentList.Add($arg)
+            }
+            $process = [Diagnostics.Process]::Start($info)
+            $outTask = $process.StandardOutput.ReadToEndAsync()
+            $errTask = $process.StandardError.ReadToEndAsync()
+            try {
+              while (-not $process.WaitForExit(3000)) { Assert-Budget $process.Id }
+              $stdout = $outTask.GetAwaiter().GetResult()
+              Write-Host ($errTask.GetAwaiter().GetResult())
+              Write-Host $stdout
+              if ($process.ExitCode -ne 0) { throw "$label failed with $($process.ExitCode)" }
+              $passed = @()
+              foreach ($line in ($stdout -split '\r?\n')) {
+                if ($line.StartsWith('{')) {
+                  $record = $line | ConvertFrom-Json
+                  if ($record.Action -eq 'pass' -and $record.Test) { $passed += $record.Test }
+                }
+              }
+              foreach ($case in $expected) {
+                if ($case -notin $passed) { throw "$label did not pass $case" }
+              }
+              Assert-Budget 0
+              Write-Host "QUALIFIED $label ($($expected -join ', '))"
+            } finally {
+              if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit() }
+              $process.Dispose()
+            }
+          }
+          try {
+            foreach ($name in @('home','tmp','gopath','modcache','gocache','dolt','no-hooks')) {
+              New-Item -ItemType Directory -Path (Join-Path $root $name) | Out-Null
+            }
+            $env:GOPATH = Join-Path $root 'gopath'
+            $env:GOMODCACHE = Join-Path $root 'modcache'
+            $env:GOCACHE = Join-Path $root 'gocache'
+            $env:GOTMPDIR = Join-Path $root 'tmp'
+            $env:TEMP = $env:GOTMPDIR
+            $env:TMP = $env:GOTMPDIR
+            $env:TMPDIR = $env:GOTMPDIR
+            $env:HOME = Join-Path $root 'home'
+            $env:USERPROFILE = $env:HOME
+            $env:GIT_CONFIG_NOSYSTEM = '1'
+            $env:GIT_CONFIG_GLOBAL = Join-Path $root 'gitconfig'
+            & git config --file $env:GIT_CONFIG_GLOBAL core.hooksPath (Join-Path $root 'no-hooks')
+            if ($LASTEXITCODE -ne 0) { throw 'Isolated Git config failed' }
+
+            # Download a fixed fixture to the disposable runner. No installation.
+            $zip = Join-Path $root 'dolt.zip'
+            Invoke-WebRequest -Uri 'https://github.com/dolthub/dolt/releases/download/v2.9.1/dolt-windows-amd64.zip' -OutFile $zip -TimeoutSec 90
+            if ((Get-Item -LiteralPath $zip).Length -ne 40784251) { throw 'Dolt archive size mismatch' }
+            $archiveHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($archiveHash -ne 'bd4eda2b2cbef0f07ab1387ebf41f878f1063068613980fa9dc52ccd9eae7f00') { throw 'Dolt archive hash mismatch' }
+            Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $root 'dolt')
+            $binaries = @(Get-ChildItem (Join-Path $root 'dolt') -Filter 'dolt.exe' -File -Recurse)
+            if ($binaries.Count -ne 1) { throw 'Expected one Dolt executable' }
+            $env:PATH = "$($binaries[0].Directory.FullName);$env:PATH"
+            $dolt = (& ($binaries[0].FullName) version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0 -or $dolt -notmatch '2\.9\.1') { throw "Unexpected Dolt fixture $dolt" }
+            Assert-Budget 0
+            Write-Host "SOURCE=$source GO=$version DOLT=$dolt ARCHIVE=$archiveHash FREE_BEFORE=$freeBefore"
+
+            Invoke-SelectedTests 'retained tail and append handle' './internal/doltserver' '^TestBoundedLog(TrimsHistoricalArchive|AccountsForBootstrapOutput)$' @(
+              'TestBoundedLogTrimsHistoricalArchive','TestBoundedLogAccountsForBootstrapOutput')
+            Invoke-SelectedTests 'live backend and failed archive recovery' './internal/storage/dbproxy/server' '^TestDoltServer_OwnedLog' @(
+              'TestDoltServer_OwnedLogAdmissionWaitsForStart','TestDoltServer_OwnedLogStartupRetentionFailureStillServesAndRecovers','TestDoltServer_OwnedLogBoundsConnectionChurn')
+            Invoke-SelectedTests 'proxy child and custom log' './cmd/bd' '^TestProxyChildBoundsOwnedBackendOutput$' @(
+              'TestProxyChildBoundsOwnedBackendOutput/owned=true','TestProxyChildBoundsOwnedBackendOutput/owned=false')
+            Write-Host "PEAK_PAGEFILE_GROWTH_MIB=$peakPageGrowth PEAK_OWNED_RSS_BYTES=$peakOwnedRSS"
+          } finally {
+            if ($root -like (Join-Path $env:RUNNER_TEMP 'beads-log-7527-*') -and (Test-Path -LiteralPath $root)) {
+              Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop
+            }
+            if (Test-Path -LiteralPath $root) { throw 'Owned fixtures were not retired' }
+            Write-Host 'OWNED_FIXTURES_RETIRED=true'
+          }
